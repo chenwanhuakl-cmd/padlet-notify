@@ -228,7 +228,9 @@ def send_lesson(state, lessons, bank, today):
     qs += pick_extras(lesson, lessons, state, bank)
 
     ready = sum(1 for l in lessons if l["no"] > no and l.get("body"))
-    head = [f"📘 <b>iPAS 中級每日一課｜第 {no}/{len(lessons)} 課</b>（{lesson['phase']}）",
+    phase = [l["no"] for l in lessons if l["phase"] == lesson["phase"]]
+    head = [f"📘 <b>iPAS 中級每日一課</b>",
+            f"{lesson['phase']} {phase.index(no) + 1}/{len(phase)}｜總進度 {no}/{len(lessons)}",
             f"<b>{html.escape(lesson['title'])}</b>",
             f"📖 {html.escape(lesson['ref'])}"]
     footer = ["\n━━━━━━━━━━", stats_line(state, bank), f"今天的練習：{len(qs)} 題 👇"]
