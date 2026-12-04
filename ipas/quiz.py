@@ -70,7 +70,13 @@ def tg(method, params):
     except urllib.error.HTTPError as e:
         res = json.loads(e.read().decode("utf-8") or "{}")
     if not res.get("ok"):
-        raise RuntimeError(f"Telegram {method} 失敗：{res.get('description')}")
+        desc = res.get("description", "")
+        hint = ""
+        if res.get("error_code") in (401, 404):
+            hint = "（IPAS_BOT_TOKEN 不對：檢查 GitHub Secret 名稱、token 有沒有貼完整、前後有沒有空白）"
+        elif "chat not found" in desc or "bot can't initiate" in desc or "blocked" in desc:
+            hint = "（請先在 Telegram 打開新 bot 按「開始」或傳一則訊息；TG_CHAT_ID 也要是你本人的 id）"
+        raise RuntimeError(f"Telegram {method} 失敗：{desc}{hint}")
     return res["result"]
 
 
@@ -244,6 +250,12 @@ def send_lesson(state, lessons, bank, today):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    if not DRY:
+        for key in ("IPAS_BOT_TOKEN", "TG_CHAT_ID"):
+            os.environ[key] = os.environ.get(key, "").strip()
+            if not os.environ[key]:
+                sys.exit(f"缺少 {key}：請到 GitHub repo → Settings → Secrets and variables → Actions "
+                         f"→ Repository secrets 新增 {key}")
     now = datetime.datetime.now(TW)
     today = now.date()
     state = load_json(STATE_FILE, {})
