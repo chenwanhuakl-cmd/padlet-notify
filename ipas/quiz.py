@@ -1,0 +1,275 @@
+"""iPAS AI 應用規劃師（中級）每日一課 Telegram 機器人
+
+每個上班日早上發一課重點，加上幾題考古題（按鈕作答、記錄對錯）。
+  * 課程內容：ipas/data/lessons.json（依序一天一課，body 為 null 代表還沒寫）
+  * 題庫：ipas/data/exams.json（由 ipas/tools/parse_exams.py 從公告試題產生）
+  * 進度與作答紀錄：ipas/state.json
+
+出題規則：
+  * 每課自己的題目（lessons.json 的 questions，附解析）先發。
+  * 中級題目一定要刷完：中級科目1／科目2 階段，每天另外補「加練題」，
+    數量 = 這個科目還沒發、也沒排進後面課程的題目 ÷ 這個階段剩下的課數（無條件進位），
+    所以中間停發幾天也會在階段結束前發完。要看圖的題目先跳過（之後另外處理）。
+  * 4/10 之後的複習模式（答錯重練 + 剩下的初級題）之後再加。
+
+作答：題目下面有 A～D 按鈕，按下去會記錄（只算第一次）；下次程式執行時才會把結果
+  與解析寫回那則訊息。想馬上對答案可以點題目下方的遮罩。
+
+Telegram 用獨立的 bot（IPAS_BOT_TOKEN）：ipluso 會用 getUpdates 讀自己 bot 的訊息，
+  共用同一個 bot 會互相把按鈕事件吃掉。
+
+環境變數：
+  IPAS_BOT_TOKEN   考照專用 Telegram Bot token
+  TG_CHAT_ID       你的 Telegram chat id（跟其他 bot 一樣）
+
+參數：
+  （無）      每日執行：先收作答，若今天是上班日、還沒發過、時間在 09～14 點，就發下一課
+  --collect   只收作答、更新訊息
+  --force     不管日期／時段／是否發過，直接發下一課（手動補發用）
+  --dry       本機測試：只印出訊息，不呼叫 Telegram、不存檔
+"""
+
+import datetime
+import html
+import json
+import math
+import os
+import sys
+import urllib.parse
+import urllib.request
+
+TW = datetime.timezone(datetime.timedelta(hours=8))
+HERE = os.path.dirname(os.path.abspath(__file__))
+STATE_FILE = os.path.join(HERE, "state.json")
+LESSONS_FILE = os.path.join(HERE, "data", "lessons.json")
+EXAMS_FILE = os.path.join(HERE, "data", "exams.json")
+HOLIDAYS_FILE = os.path.join(HERE, "data", "holidays.json")
+SEND_FROM_HOUR, SEND_TO_HOUR = 9, 14  # 排程遲到太久就不發，留到下一個上班日
+LOW_STOCK = 3  # 寫好的課只剩這麼多天時提醒補內容
+PHASE_SUBJECT = {"中級科目1": 1, "中級科目2": 2}
+
+DRY = "--dry" in sys.argv
+
+
+# ----------------------------------------------------------------------
+# Telegram
+# ----------------------------------------------------------------------
+def tg(method, params):
+    if DRY:
+        if method in ("sendMessage", "editMessageText"):
+            print(f"\n===== {method} =====\n{params.get('text')}")
+            if params.get("reply_markup"):
+                print("[按鈕]", " ".join(b["text"] for b in params["reply_markup"]["inline_keyboard"][0]))
+        return {"message_id": 0}
+    url = f"https://api.telegram.org/bot{os.environ['IPAS_BOT_TOKEN']}/{method}"
+    data = json.dumps(params).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            res = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        res = json.loads(e.read().decode("utf-8") or "{}")
+    if not res.get("ok"):
+        raise RuntimeError(f"Telegram {method} 失敗：{res.get('description')}")
+    return res["result"]
+
+
+def send(text, keyboard=None):
+    params = {"chat_id": os.environ.get("TG_CHAT_ID", "0"), "text": text,
+              "parse_mode": "HTML", "disable_web_page_preview": True}
+    if keyboard:
+        params["reply_markup"] = {"inline_keyboard": keyboard}
+    return tg("sendMessage", params)["message_id"]
+
+
+# ----------------------------------------------------------------------
+# 資料
+# ----------------------------------------------------------------------
+def load_json(path, default):
+    if not os.path.exists(path):
+        return default
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save_state(state):
+    if DRY:
+        return
+    with open(STATE_FILE, "w", encoding="utf-8") as f:
+        json.dump(state, f, ensure_ascii=False, indent=1)
+
+
+def is_workday(day):
+    holidays = set(load_json(HOLIDAYS_FILE, {}).get("holidays", []))
+    return day.weekday() < 5 and day.isoformat() not in holidays
+
+
+def source_label(q):
+    return f"{q['year']}年第{q['round']}次 {q['level']} 科目{q['subject']} 第{q['no']}題"
+
+
+# ----------------------------------------------------------------------
+# 收作答
+# ----------------------------------------------------------------------
+def result_text(q, choice, explain):
+    ok = choice == q["answer"]
+    lines = [question_text(q, None, None), "",
+             f"{'✅ 答對' if ok else '❌ 答錯'}：你選 {choice}，正解 <b>{q['answer']}</b>"]
+    if explain:
+        lines.append(f"💡 {html.escape(explain)}")
+    else:
+        lines.append(f"（{q['answer']}）{html.escape(q['options'][q['answer']])}")
+    return "\n".join(lines)
+
+
+def collect(state, bank, explains):
+    """讀按鈕事件，記錄第一次作答，並把結果寫回題目訊息。"""
+    if DRY:
+        return
+    updates = tg("getUpdates", {"offset": state.get("tg_offset", 0), "timeout": 0,
+                                "allowed_updates": ["callback_query"]})
+    for u in updates:
+        state["tg_offset"] = u["update_id"] + 1
+        cb = u.get("callback_query")
+        if not cb or str(cb.get("from", {}).get("id")) != os.environ["TG_CHAT_ID"]:
+            continue
+        kind, qid, choice = (cb.get("data", "").split(":") + ["", "", ""])[:3]
+        if kind != "a" or qid not in bank:
+            continue
+        q = bank[qid]
+        answers = state.setdefault("answers", {})
+        first = qid not in answers
+        if first:
+            answers[qid] = {"choice": choice, "ok": choice == q["answer"],
+                            "at": datetime.datetime.fromtimestamp(cb["message"]["date"], TW).isoformat()}
+        try:  # 按鈕事件太舊就不能回覆了，沒關係
+            tg("answerCallbackQuery", {"callback_query_id": cb["id"],
+                                       "text": "已記錄" if first else "這題已經作答過了"})
+        except RuntimeError:
+            pass
+        if first:
+            msg = cb["message"]
+            try:
+                tg("editMessageText", {"chat_id": msg["chat"]["id"], "message_id": msg["message_id"],
+                                       "text": result_text(q, choice, explains.get(qid)), "parse_mode": "HTML"})
+            except RuntimeError as e:
+                print("更新訊息失敗：", e)
+
+
+# ----------------------------------------------------------------------
+# 出題
+# ----------------------------------------------------------------------
+def question_text(q, idx, total):
+    head = f"📝 練習 {idx}/{total}｜" if idx else "📝 "
+    lines = [f"{head}<i>{source_label(q)}</i>", "", html.escape(q["stem"]), ""]
+    lines += [f"({k}) {html.escape(v)}" for k, v in q["options"].items()]
+    return "\n".join(lines)
+
+
+def pick_extras(lesson, lessons, state, bank):
+    """中級階段的加練題：讓這個科目的中級題在階段結束前發完。"""
+    subject = PHASE_SUBJECT.get(lesson["phase"])
+    if subject is None:
+        return []
+    reserved = {x["id"] for l in lessons if l["no"] >= lesson["no"] for x in l["questions"]}
+    sent = state.get("sent", {})
+    pool = [q for q in bank.values()
+            if q["level"] == "中級" and q["subject"] == subject and not q.get("figure")
+            and q["id"] not in sent and q["id"] not in reserved]
+    left = sum(1 for l in lessons if l["phase"] == lesson["phase"] and l["no"] >= lesson["no"])
+    n = math.ceil(len(pool) / max(left, 1))
+    # 依考試新→舊、題號順序，讓同一天的題目來自同一份考卷比較好對照
+    pool.sort(key=lambda q: (-q["year"], -q["round"], q["no"]))
+    return pool[:n]
+
+
+def stats_line(state, bank):
+    answers = state.get("answers", {})
+    sent = state.get("sent", {})
+    last = state.get("last_sent_date")
+    lines = []
+    if last:
+        prev = [qid for qid, s in sent.items() if s["date"] == last]
+        done = [qid for qid in prev if qid in answers]
+        right = sum(answers[qid]["ok"] for qid in done)
+        line = f"上次 {len(prev)} 題：答 {len(done)} 題、對 {right} 題"
+        if len(done) < len(prev):
+            line += f"（還有 {len(prev) - len(done)} 題沒按）"
+        lines.append(line)
+    if answers:
+        right = sum(a["ok"] for a in answers.values())
+        lines.append(f"累計答對 {right}/{len(answers)}（{right * 100 // len(answers)}%）")
+    mid = [q for q in bank.values() if q["level"] == "中級"]
+    mid_sent = sum(1 for q in mid if q["id"] in sent)
+    lines.append(f"中級題庫進度 {mid_sent}/{len(mid)}")
+    return "\n".join(lines)
+
+
+def send_lesson(state, lessons, bank, today):
+    no = state.get("next_lesson", 1)
+    lesson = next((l for l in lessons if l["no"] == no), None)
+    if lesson is None:
+        print("課程都發完了（複習模式還沒做）")
+        return False
+    if not lesson.get("body"):
+        if state.get("missing_notified") != no:
+            send(f"⚠️ 第 {no} 課「{html.escape(lesson['title'])}」的內容還沒寫好，今天先暫停。\n"
+                 f"請 Claude 補下一批課程內容。")
+            state["missing_notified"] = no
+        return False
+
+    qs = [bank[x["id"]] for x in lesson["questions"] if x["id"] in bank]
+    qs += pick_extras(lesson, lessons, state, bank)
+
+    ready = sum(1 for l in lessons if l["no"] > no and l.get("body"))
+    head = [f"📘 <b>iPAS 中級每日一課｜第 {no}/{len(lessons)} 課</b>（{lesson['phase']}）",
+            f"<b>{html.escape(lesson['title'])}</b>",
+            f"📖 {html.escape(lesson['ref'])}"]
+    footer = ["\n━━━━━━━━━━", stats_line(state, bank), f"今天的練習：{len(qs)} 題 👇"]
+    if ready < LOW_STOCK:
+        footer.append(f"⚠️ 寫好的課程只剩 {ready} 課，記得請 Claude 補下一批")
+    send("\n".join(head) + "\n\n" + lesson["body"] + "\n".join(footer))
+
+    sent = state.setdefault("sent", {})
+    for i, q in enumerate(qs, 1):
+        keyboard = [[{"text": k, "callback_data": f"a:{q['id']}:{k}"} for k in q["options"]]]
+        text = question_text(q, i, len(qs)) + f"\n\n答案：<tg-spoiler>{q['answer']}</tg-spoiler>（先按按鈕作答再看）"
+        mid = send(text, keyboard)
+        sent[q["id"]] = {"date": today.isoformat(), "msg": mid, "lesson": no}
+
+    state["next_lesson"] = no + 1
+    state["last_sent_date"] = today.isoformat()
+    return True
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    now = datetime.datetime.now(TW)
+    today = now.date()
+    state = load_json(STATE_FILE, {})
+    lessons = load_json(LESSONS_FILE, {})["lessons"]
+    bank = {q["id"]: q for q in load_json(EXAMS_FILE, [])}
+    explains = {x["id"]: x["explain"] for l in lessons for x in l["questions"] if x.get("explain")}
+
+    try:
+        collect(state, bank, explains)
+        if "--collect" in sys.argv:
+            return
+        force = "--force" in sys.argv
+        if not force:
+            if not is_workday(today):
+                print("今天不是上班日")
+                return
+            if state.get("last_sent_date") == today.isoformat():
+                print("今天已經發過了")
+                return
+            if not (SEND_FROM_HOUR <= now.hour < SEND_TO_HOUR):
+                print(f"現在 {now:%H:%M}，超過發送時段，留到下一個上班日")
+                return
+        send_lesson(state, lessons, bank, today)
+    finally:
+        save_state(state)
+
+
+if __name__ == "__main__":
+    main()

@@ -16,6 +16,9 @@ flashcards/img/_source/
 practice/exams/*
 !practice/exams/README.md
 
+# iPAS 官方 PDF（約 37 MB，題庫已轉成 ipas/data/exams.json，用 ipas/tools/parse_exams.py 重新產生）
+ipas/source/
+
 # 編輯器
 .vscode/
 .idea/

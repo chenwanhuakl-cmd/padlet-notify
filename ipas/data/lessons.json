@@ -1,0 +1,130 @@
+{
+ "_說明": "每日課程。依序發送，一個上班日一課。body 是 Telegram HTML（只能用 b/i/u/code/pre/blockquote，< > & 要寫成 &lt; &gt; &amp;）。body 為 null 代表還沒寫，發到那天會提醒補內容。questions 的 id 對應 exams.json，explain 是解析。",
+ "lessons": [
+  {
+   "no": 1, "phase": "初級基礎", "title": "AI 的能力分級與「人在迴圈」",
+   "ref": "初級科目1 3.1 人工智慧概念",
+   "body": "<b>① AI 能力範疇：弱 → 強 → 超級</b>\n• <b>弱 AI（Weak / Narrow AI，狹義 AI）</b>：只會做「特定任務」，換個任務就不行。現在所有商用 AI 都是這類：人臉辨識、瑕疵檢測、推薦系統，連 ChatGPT 在考試分類上也算弱 AI。\n• <b>強 AI（Strong AI）／通用人工智慧 AGI</b>：像人一樣能跨領域學習、推理、遷移知識。目前還不存在。\n• <b>超級人工智慧 ASI</b>：全面超越人類智慧，屬於理論/未來討論。\n👉 考法：題目描述「只擅長某任務、無法遷移到其他任務」→ 選<b>弱 AI</b>。\n\n<b>② AI ⊃ 機器學習 ⊃ 深度學習</b>\n• <b>AI</b>：讓機器表現出智慧行為的總稱，包含規則式的專家系統。\n• <b>機器學習 ML</b>：不寫死規則，從資料中「學」出規律。\n• <b>深度學習 DL</b>：用多層神經網路的 ML，擅長影像、語音、文字這類非結構化資料。\n\n<b>③ 人類監督的位置（近年必考）</b>\n用「AI 做決定時，人在哪裡」來分：\n• <b>Human-in-the-loop（人在迴圈內）</b>：AI 只提建議，<u>每次都要人確認</u>才執行。例：AI 建議放款，行員按下核准。\n• <b>Human-on-the-loop（人在迴圈上）</b>：AI <u>自己執行</u>，人在旁邊監看，必要時可以介入、喊停。例：自駕車有安全駕駛員待命。\n• <b>Human-out-of-the-loop（人在迴圈外）</b>：完全自動，人不參與即時決策。例：垃圾郵件過濾。\n• <b>Human-in-command（人類指揮）</b>：人決定「何時、是否」使用 AI、設定目標與界線，是最高層的治理概念。\n\n💡 記法：<b>in = 每次批准、on = 旁邊盯著、out = 不管了</b>。\n高風險決策（醫療、授信、司法）通常要求 in-the-loop；越低風險越能往 out 走。",
+   "questions": [
+    {"id": "1151B1-36", "explain": "系統只在 PCB 瑕疵檢測這個特定任務表現好、無法遷移到其他任務，正是弱 AI（狹義 AI）的定義。強 AI／AGI 要能跨領域通用，ASI 更是超越人類，目前都還不存在。"},
+    {"id": "1154B1-06", "explain": "甲：路線要「管理員確認後才執行」→ 每次都要人批准 = Human-in-the-loop。乙：系統自己調整、管理員平時監看、必要時才介入停止 = Human-on-the-loop。D 的 Human-out-of-the-loop 是完全不介入，跟乙「可介入停止」不符。"}
+   ]
+  },
+  {
+   "no": 2, "phase": "初級基礎", "title": "資料的型態：結構化 vs 半結構化 vs 非結構化",
+   "ref": "初級科目1 3.2 資料處理與分析概念",
+   "body": "<b>① 依「格式」分三類</b>\n• <b>結構化資料</b>：有固定欄位、能放進表格（行列）的資料。例：MySQL / Oracle 資料表、Excel、ERP 訂單、感測器數值紀錄。\n• <b>半結構化資料</b>：沒有固定的表格結構，但<u>自帶標籤或鍵值</u>描述結構。例：<b>JSON、XML</b>、HTML、log 檔、NoSQL 文件。\n• <b>非結構化資料</b>：沒有預先定義的格式。例：純文字、Email 內文、客服對話、圖片、影片、語音、掃描 PDF。\n👉 你平常串 API 回傳的 JSON 就是標準的「半結構化」。考試最愛把 JSON/XML 放進「結構化」選項當陷阱。\n💡 感測器的連續數值雖然是機器產生的，只要是固定欄位（時間、溫度、壓力），就是<b>結構化</b>。\n\n<b>② 依「性質」分：類別 vs 數值</b>\n• <b>名目資料（Nominal）</b>：只是分類名稱，<u>沒有大小順序</u>。例：性別、地區、產品類別。\n  ⚠️ 就算用數字表示（路線代碼 101、102、郵遞區號），也還是名目資料，數字沒有大小意義。\n• <b>順序資料（Ordinal）</b>：有順序，但間距不一定相等。例：1～5 顆星評分、學歷、滿意度（低／中／高）。\n• <b>數值資料（Numerical）</b>：可以做加減運算。\n  ‣ 離散型：可數的，例如訂單數、人數。\n  ‣ 連續型：可無限細分，例如重量、溫度、金額。\n\n<b>③ 為什麼要分清楚？</b>\n資料型態決定了後續怎麼處理：\n• 名目 → 要用 One-hot 編碼（下下一課會講）\n• 順序 → 可以用 Label / Ordinal 編碼保留順序\n• 數值 → 要考慮標準化、離群值\n• 非結構化 → 要先做特徵抽取（例如 NLP、電腦視覺），或交給深度學習",
+   "questions": [
+    {"id": "1151B1-15", "explain": "存在 MySQL 資料表裡的訂單紀錄有固定欄位，是結構化資料。JSON、XML 是自帶標籤的半結構化資料；純文字的客服對話是非結構化資料。"},
+    {"id": "1152B1-12", "explain": "ERP 訂單是資料庫表格 → 結構化；感測器的連續數值有固定欄位 → 也是結構化；手寫異常描述掃描成 PDF → 非結構化。A 把 ERP 說成半結構化是錯的；D「能轉成數值就是結構化」是錯誤觀念，型態看的是原始格式。"},
+    {"id": "1154B1-08", "explain": "路線代碼 101、102 只是識別代號，數字沒有大小意義 → 名目類別。1～5 顆星有高低順序 → 順序類別。公斤可以做運算 → 數值資料。"}
+   ]
+  },
+  {
+   "no": 3, "phase": "初級基礎", "title": "資料前處理：缺失值、離群值、尺度、資料洩漏",
+   "ref": "初級科目1 3.2 資料處理與分析概念、3.3 機器學習概念（數據處理）",
+   "body": "<b>① 缺失值（Missing Value）</b>\n• 刪除：缺很少時直接刪掉那幾筆或那個欄位。\n• 補值（Imputation）：數值用<b>平均數／中位數</b>，類別用<b>眾數</b>；進階可以用迴歸或 KNN 推估。\n• 有偏態或離群值時，用<b>中位數</b>補比平均數穩。\n\n<b>② 離群值（Outlier）</b>\n• 偵測方式：\n  ‣ <b>Z-score</b>：|Z| &gt; 3 通常視為離群（適用近似常態的資料）\n  ‣ <b>IQR 法</b>：超出 Q1 − 1.5×IQR 或 Q3 + 1.5×IQR（也就是箱形圖的鬚外面）\n• 處理方式：刪除、截尾（Trimming）、縮尾（Winsorizing，壓回上下限）、對數轉換。\n• ⚠️ <u>先結合領域知識判斷</u>是錯誤還是真實的極端事件，不要一律刪除。詐欺偵測裡，離群值本身就是你要抓的目標。\n\n<b>③ 特徵尺度：正規化 vs 標準化</b>\n• <b>正規化（Normalization, Min-Max）</b>：壓到 0～1 之間。\n  公式：(x − min) ÷ (max − min)。缺點是對離群值敏感。\n• <b>標準化（Standardization, Z-score）</b>：轉成平均 0、標準差 1。\n  公式：(x − μ) ÷ σ。\n• <b>誰需要縮放？</b>用「距離」或「梯度」計算的模型：KNN、SVM、K-means、線性／邏輯迴歸、神經網路。\n• <b>誰不需要？</b><b>決策樹</b>、隨機森林、XGBoost 這類樹模型，只看「切在哪個值」，對尺度不敏感。\n\n<b>④ 資料洩漏（Data Leakage）— 必考</b>\n訓練時「偷看到」測試資料或未來資訊，造成評估分數虛高、上線後就破功。\n• 正確順序：<b>先切分訓練／測試集 → 只用訓練集計算統計量（平均、標準差、min/max）→ 再套用到測試集</b>。\n• 常見錯誤：先對整份資料做標準化再切分；測試集自己另外算一套統計量。\n• 時間序列：不能用未來的資料預測過去，要依時間切分。\n💡 工程類比：測試集就像 production，你不能拿 production 的資料來調參數。",
+   "questions": [
+    {"id": "1151B1-06", "explain": "要避免資料洩漏：先切分，再「只用訓練集」算平均、標準差，並用同一組統計量轉換測試集。A 在切分前就用到測試資料的資訊 → 洩漏。B 測試集自己另外算統計量，兩邊尺度不一致。D 測試集不轉換，模型看到的尺度會不同。"},
+    {"id": "1151B1-04", "explain": "One-hot 編碼是把「類別型」特徵轉成 0/1 欄位用的，不是處理數值離群值的方法，所以最不適當。A（Z-score/IQR）、B（截尾）、D（結合領域知識）都是合理的離群值處理流程。"},
+    {"id": "1152B1-15", "explain": "決策樹只看「某特徵大於或小於某個值」來切分，特徵的尺度不影響切分結果，所以不標準化也沒問題。線性迴歸、SVM、KNN 都牽涉到距離或係數大小，尺度差異會影響結果。"}
+   ]
+  },
+  {
+   "no": 4, "phase": "初級基礎", "title": "特徵工程：類別編碼、特徵交叉、對數轉換、分箱",
+   "ref": "初級科目1 3.3 機器學習概念",
+   "body": "<b>① 類別特徵怎麼變數字？</b>\n• <b>One-hot 編碼（獨熱編碼）</b>：每個類別變一個 0/1 欄位。\n  例：地區 = 北／中／南 → [1,0,0]、[0,1,0]、[0,0,1]\n  ✅ 適合<b>名目資料</b>，不會產生假的大小關係。\n  ⚠️ 類別太多（例如 8,000 種商品代碼）→ 欄位爆炸、資料<b>高維又稀疏</b>，稀少類別也學不到穩定的規律。這時可以改用合併稀少類別、Target Encoding、Embedding。\n• <b>Label 編碼（標籤編碼）</b>：直接編成 0、1、2…\n  ⚠️ 用在名目資料上，模型會誤以為「2 &gt; 1 &gt; 0」有大小意義。\n  ✅ 適合<b>順序資料</b>（例如 低=0、中=1、高=2），或樹模型。\n\n<b>② 特徵交叉（Feature Cross）</b>\n把兩個以上的特徵<u>組合成新特徵</u>，讓模型學到「組合效果」。\n例：「星期幾 × 小時」→「週一早上 8 點」，通勤時間跟這個組合有關，單看任一個都看不出來。\n\n<b>③ 數值轉換</b>\n• <b>對數轉換（Log Transformation）</b>：壓縮大數值之間的差距，緩和<b>右偏長尾</b>。\n  適合收入、金額、交易量這種「多數很小、少數超大」的資料。數值要大於 0（或用 log(x+1)）。\n• <b>分箱／區間化（Binning）</b>：把連續數值切成區間，例如年齡 → 20～29、30～39…，可以降低雜訊、讓模型抓到非線性的分段效果。\n• <b>標準化／正規化</b>：調整尺度（上一課講過）。\n\n<b>④ 寬深模型（Wide &amp; Deep）— 常跟特徵交叉一起出現</b>\nGoogle 提出的推薦系統架構：\n• <b>Wide（寬）</b>：線性模型加特徵交叉 → 負責「<b>記憶</b>」出現過的組合規律。\n• <b>Deep（深）</b>：神經網路加 Embedding → 負責「<b>泛化</b>」，推論沒看過的組合。\n👉 題目出現「稀疏類別特徵＋數值特徵」「既要記住已知組合、又要推論新組合」→ 選 <b>Wide and Deep</b>。\n\n💡 一句話總結：特徵工程就是「把原始欄位轉成模型容易學的形式」，資料品質跟特徵設計往往比換模型更有效。",
+   "questions": [
+    {"id": "1151B1-07", "explain": "把類別型特徵（資費方案、地區）轉成模型能用的數值格式，最直接的方法就是 One-hot 編碼。資料分群是非監督學習；特徵交叉是組合特徵；Wide and Deep 是模型架構，都不是轉換方法。"},
+    {"id": "1154B1-09", "explain": "8,000 種類別做 One-hot 會產生 8,000 個欄位，大多是 0 → 高維稀疏，稀少類別的樣本也太少學不出規律。B 說的「誤把代碼當連續數值」是 Label 編碼才有的問題，One-hot 正好可以避免。"},
+    {"id": "1154B1-14", "explain": "對數轉換會壓縮大數值之間的距離（例如 10 萬跟 100 萬，取 log 後只差 1），讓右偏長尾變得比較對稱。A 是 Min-Max 正規化、B 是分箱、C 是 Z-score 標準化。"}
+   ]
+  },
+  {
+   "no": 5, "phase": "初級基礎", "title": "機器學習的四種學習方式",
+   "ref": "初級科目1 3.3 機器學習概念",
+   "body": "<b>判斷關鍵：資料有沒有「標籤（正確答案）」？</b>\n\n<b>① 監督式學習（Supervised Learning）</b>\n• 資料<b>有標籤</b>，學「輸入 → 正確答案」的對應關係。\n• 兩大任務：\n  ‣ <b>分類（Classification）</b>：預測類別。例：是否詐欺、是否流失、瑕疵或良品。\n  ‣ <b>迴歸（Regression）</b>：預測連續數值。例：房價、銷售額、理賠金額。\n• 常見演算法：線性／邏輯迴歸、決策樹、隨機森林、SVM、KNN、神經網路。\n\n<b>② 非監督式學習（Unsupervised Learning）</b>\n• 資料<b>沒有標籤</b>，讓模型自己找資料裡的結構。\n• 任務：\n  ‣ <b>分群（Clustering）</b>：K-means、DBSCAN、階層式分群。例：客群分眾。\n  ‣ <b>降維</b>：PCA。\n  ‣ <b>關聯規則</b>：Apriori。例：買啤酒的人也常買尿布。\n  ‣ <b>異常偵測</b>的一部分。\n\n<b>③ 半監督式學習（Semi-supervised Learning）</b>\n• <b>少量有標籤＋大量沒標籤</b>，兩種都用。\n• 典型情境：人工標註很貴（醫療影像、病害影像），只標了 30%，其他 70% 沒標。\n\n<b>④ 強化式學習（Reinforcement Learning, RL）</b>\n• 沒有標準答案，<b>代理人（Agent）</b>在<b>環境</b>中採取<b>行動</b>，依照得到的<b>獎勵（Reward）</b>，不斷調整<b>策略（Policy）</b>，目標是讓長期累積獎勵最大。\n• 核心機制：調整策略函數 → 改變每個狀態下選擇行動的機率。\n• 例：AlphaGo、機器人控制、車隊調度、動態定價、推薦策略。\n• 延伸：<b>RLHF</b>（人類回饋強化學習）用人類的偏好評分當獎勵，用來讓 LLM 的回答更符合人類期待（ChatGPT 就有用）。\n\n<b>⚡ 快速判斷表</b>\n• 有標籤、要預測 → 監督式\n• 沒標籤、要找群組或模式 → 非監督式\n• 部分有標籤 → 半監督式\n• 試錯＋獎勵、連續決策 → 強化式\n\n⚠️ 陷阱：「學習輸入特徵與目標標記的對應關係」是<b>監督式</b>的特徵，常被拿來當非監督式的錯誤選項。",
+   "questions": [
+    {"id": "1151B1-03", "explain": "D「學習輸入特徵與既定目標標記之間的對應關係」需要標籤，這是監督式學習的特徵。A、B、C（自動分群、不需要標籤、探索潛在結構）都是非監督式學習的典型特徵。"},
+    {"id": "1151B1-31", "explain": "30% 有標註、70% 沒有標註，又想把所有資料都用上 → 半監督式學習。如果只用監督式，就只能用到那 30%。"},
+    {"id": "1151B1-19", "explain": "強化式學習的核心是依照獎勵調整「策略（Policy）」，也就是改變在各種狀態下選擇各個行動的機率。D「建立正確決策標籤」是監督式學習的做法；C「分群」是非監督式學習。"}
+   ]
+  },
+  {"no": 6, "phase": "初級基礎", "title": "常見演算法速覽：決策樹、KNN、SVM、K-means、集成學習", "ref": "初級科目1 3.3", "body": null, "questions": []},
+  {"no": 7, "phase": "初級基礎", "title": "過擬合與欠擬合、偏差與變異、L1/L2 正則化", "ref": "初級科目1 3.3", "body": null, "questions": []},
+  {"no": 8, "phase": "初級基礎", "title": "分類評估：混淆矩陣、Precision、Recall、F1", "ref": "初級科目1 3.3", "body": null, "questions": []},
+  {"no": 9, "phase": "初級基礎", "title": "ROC/AUC、迴歸指標（MAE/MSE/RMSE/R²）、交叉驗證", "ref": "初級科目1 3.3", "body": null, "questions": []},
+  {"no": 10, "phase": "初級基礎", "title": "類別不平衡：SMOTE、重抽樣、類別權重", "ref": "初級科目1 3.3", "body": null, "questions": []},
+  {"no": 11, "phase": "初級基礎", "title": "神經網路基礎：激活函數、損失函數、梯度下降", "ref": "初級科目1 3.3", "body": null, "questions": []},
+  {"no": 12, "phase": "初級基礎", "title": "鑑別式 AI vs 生成式 AI；GAN、VAE、擴散模型", "ref": "初級科目1 3.4", "body": null, "questions": []},
+  {"no": 13, "phase": "初級基礎", "title": "大型語言模型：Transformer、Attention、Token、幻覺", "ref": "初級科目2 3.2", "body": null, "questions": []},
+  {"no": 14, "phase": "初級基礎", "title": "Prompt Engineering、RAG、Fine-tuning、AI Agent / MCP", "ref": "初級科目2 3.2", "body": null, "questions": []},
+  {"no": 15, "phase": "初級基礎", "title": "No code / Low code 與生成式 AI 導入評估", "ref": "初級科目2 3.1、3.3", "body": null, "questions": []},
+  {"no": 16, "phase": "中級科目1", "title": "NLP 基礎：斷詞、詞向量、TF-IDF、Word2Vec", "ref": "中級科目1 3.1 自然語言處理技術與應用", "body": null, "questions": []},
+  {"no": 17, "phase": "中級科目1", "title": "NLP 模型演進：RNN、LSTM、Seq2Seq 到 Transformer", "ref": "中級科目1 3.1", "body": null, "questions": []},
+  {"no": 18, "phase": "中級科目1", "title": "BERT vs GPT：編碼器、解碼器、預訓練任務", "ref": "中級科目1 3.1", "body": null, "questions": []},
+  {"no": 19, "phase": "中級科目1", "title": "NLP 任務：情感分析、NER、文本分類、摘要、翻譯", "ref": "中級科目1 3.1", "body": null, "questions": []},
+  {"no": 20, "phase": "中級科目1", "title": "NLP 評估指標：BLEU、ROUGE、Perplexity", "ref": "中級科目1 3.1", "body": null, "questions": []},
+  {"no": 21, "phase": "中級科目1", "title": "NLP 企業應用：客服、知識檢索、語意搜尋", "ref": "中級科目1 3.1", "body": null, "questions": []},
+  {"no": 22, "phase": "中級科目1", "title": "電腦視覺基礎：影像表示、CNN、卷積與池化", "ref": "中級科目1 3.2 電腦視覺技術與應用", "body": null, "questions": []},
+  {"no": 23, "phase": "中級科目1", "title": "CV 任務：分類、物件偵測（YOLO）、語意與實例分割", "ref": "中級科目1 3.2", "body": null, "questions": []},
+  {"no": 24, "phase": "中級科目1", "title": "CV 評估：IoU、mAP；資料增強與遷移學習", "ref": "中級科目1 3.2", "body": null, "questions": []},
+  {"no": 25, "phase": "中級科目1", "title": "Vision Transformer、OCR、人臉辨識與隱私", "ref": "中級科目1 3.2", "body": null, "questions": []},
+  {"no": 26, "phase": "中級科目1", "title": "CV 產業應用：瑕疵檢測、智慧零售、醫療影像", "ref": "中級科目1 3.2", "body": null, "questions": []},
+  {"no": 27, "phase": "中級科目1", "title": "生成式 AI 技術：LLM 訓練流程、預訓練、指令微調、RLHF", "ref": "中級科目1 3.3 生成式 AI 技術與應用", "body": null, "questions": []},
+  {"no": 28, "phase": "中級科目1", "title": "生成參數與幻覺：Temperature、Top-p、Grounding", "ref": "中級科目1 3.3", "body": null, "questions": []},
+  {"no": 29, "phase": "中級科目1", "title": "RAG 架構深入：Embedding、向量資料庫、Chunking、Rerank", "ref": "中級科目1 3.3", "body": null, "questions": []},
+  {"no": 30, "phase": "中級科目1", "title": "微調技術：Full Fine-tuning、LoRA、PEFT；何時選 RAG 或微調", "ref": "中級科目1 3.3", "body": null, "questions": []},
+  {"no": 31, "phase": "中級科目1", "title": "多模態 AI：CLIP、圖文生成、語音模型", "ref": "中級科目1 3.4 多模態人工智慧應用", "body": null, "questions": []},
+  {"no": 32, "phase": "中級科目1", "title": "多模態融合策略與應用場景", "ref": "中級科目1 3.4", "body": null, "questions": []},
+  {"no": 33, "phase": "中級科目1", "title": "AI 導入評估：業務需求、可行性分析", "ref": "中級科目1 4.1 AI 導入評估", "body": null, "questions": []},
+  {"no": 34, "phase": "中級科目1", "title": "AI 導入評估：ROI、成本效益、TCO", "ref": "中級科目1 4.1", "body": null, "questions": []},
+  {"no": 35, "phase": "中級科目1", "title": "AI 導入評估：POC、MVP、資料成熟度", "ref": "中級科目1 4.1", "body": null, "questions": []},
+  {"no": 36, "phase": "中級科目1", "title": "AI 導入評估：自建、外購、雲端服務的選擇", "ref": "中級科目1 4.1", "body": null, "questions": []},
+  {"no": 37, "phase": "中級科目1", "title": "AI 導入規劃：專案階段與 CRISP-DM", "ref": "中級科目1 4.2 AI 導入規劃", "body": null, "questions": []},
+  {"no": 38, "phase": "中級科目1", "title": "AI 導入規劃：團隊角色、跨部門協作、變革管理", "ref": "中級科目1 4.2", "body": null, "questions": []},
+  {"no": 39, "phase": "中級科目1", "title": "AI 導入規劃：KPI 設計與成效追蹤", "ref": "中級科目1 4.2", "body": null, "questions": []},
+  {"no": 40, "phase": "中級科目1", "title": "AI 導入規劃：時程、資源與里程碑", "ref": "中級科目1 4.2", "body": null, "questions": []},
+  {"no": 41, "phase": "中級科目1", "title": "AI 風險管理：風險識別與分級（EU AI Act）", "ref": "中級科目1 4.3 AI 風險管理", "body": null, "questions": []},
+  {"no": 42, "phase": "中級科目1", "title": "AI 風險管理：偏見、公平性、可解釋性（SHAP、LIME）", "ref": "中級科目1 4.3", "body": null, "questions": []},
+  {"no": 43, "phase": "中級科目1", "title": "AI 風險管理：資安攻擊（Prompt Injection、對抗樣本、資料下毒）", "ref": "中級科目1 4.3", "body": null, "questions": []},
+  {"no": 44, "phase": "中級科目1", "title": "AI 法規與治理：個資法、AI 基本法、金融業 AI 指引、ISO 42001", "ref": "中級科目1 4.3", "body": null, "questions": []},
+  {"no": 45, "phase": "中級科目1", "title": "數據準備：資料蒐集、標註、資料品質", "ref": "中級科目1 5.1 數據準備與模型選擇", "body": null, "questions": []},
+  {"no": 46, "phase": "中級科目1", "title": "模型選擇：任務對應演算法、預訓練模型與開源模型選擇", "ref": "中級科目1 5.1", "body": null, "questions": []},
+  {"no": 47, "phase": "中級科目1", "title": "系統部署：批次 vs 即時推論、雲端／邊緣／地端", "ref": "中級科目1 5.2 AI 技術系統集成與部署", "body": null, "questions": []},
+  {"no": 48, "phase": "中級科目1", "title": "MLOps：CI/CD、模型監控、資料漂移、模型再訓練", "ref": "中級科目1 5.2", "body": null, "questions": []},
+  {"no": 49, "phase": "中級科目1", "title": "系統集成：API、容器化、模型壓縮（量化、蒸餾）", "ref": "中級科目1 5.2", "body": null, "questions": []},
+  {"no": 50, "phase": "中級科目2", "title": "敘述統計：集中趨勢（平均數、中位數、眾數）", "ref": "中級科目2 3.1 敘述性統計與資料摘要技術", "body": null, "questions": []},
+  {"no": 51, "phase": "中級科目2", "title": "敘述統計：離散程度（變異數、標準差、IQR）與 Z-score", "ref": "中級科目2 3.1", "body": null, "questions": []},
+  {"no": 52, "phase": "中級科目2", "title": "資料分布形狀：偏態、峰態、箱形圖、直方圖", "ref": "中級科目2 3.1", "body": null, "questions": []},
+  {"no": 53, "phase": "中級科目2", "title": "機率基礎：條件機率、貝氏定理", "ref": "中級科目2 3.2 機率分佈與資料分佈模型", "body": null, "questions": []},
+  {"no": 54, "phase": "中級科目2", "title": "離散分布：伯努利、二項、卜瓦松", "ref": "中級科目2 3.2", "body": null, "questions": []},
+  {"no": 55, "phase": "中級科目2", "title": "連續分布：常態、指數、均勻；Q-Q 圖", "ref": "中級科目2 3.2", "body": null, "questions": []},
+  {"no": 56, "phase": "中級科目2", "title": "中央極限定理、抽樣分布、PDF 與 CDF", "ref": "中級科目2 3.2", "body": null, "questions": []},
+  {"no": 57, "phase": "中級科目2", "title": "假設檢定：虛無假設、p 值、顯著水準、型一型二錯誤", "ref": "中級科目2 3.3 假設檢定與統計推論", "body": null, "questions": []},
+  {"no": 58, "phase": "中級科目2", "title": "t 檢定（單樣本、獨立、成對）與信賴區間", "ref": "中級科目2 3.3", "body": null, "questions": []},
+  {"no": 59, "phase": "中級科目2", "title": "ANOVA、卡方檢定、無母數檢定", "ref": "中級科目2 3.3", "body": null, "questions": []},
+  {"no": 60, "phase": "中級科目2", "title": "相關與迴歸：Pearson、Spearman、相關不等於因果", "ref": "中級科目2 3.3", "body": null, "questions": []},
+  {"no": 61, "phase": "中級科目2", "title": "數據收集：來源、爬蟲、API、IoT 串流", "ref": "中級科目2 4.1 數據收集與清理", "body": null, "questions": []},
+  {"no": 62, "phase": "中級科目2", "title": "數據清理實務：pandas 常用操作、遺漏值、重複值", "ref": "中級科目2 4.1", "body": null, "questions": []},
+  {"no": 63, "phase": "中級科目2", "title": "資料品質維度與 ETL vs ELT", "ref": "中級科目2 4.1", "body": null, "questions": []},
+  {"no": 64, "phase": "中級科目2", "title": "數據儲存：關聯式資料庫、ACID、正規化", "ref": "中級科目2 4.2 數據儲存與管理", "body": null, "questions": []},
+  {"no": 65, "phase": "中級科目2", "title": "NoSQL 四大類（鍵值、文件、欄式、圖形）與 CAP 定理", "ref": "中級科目2 4.2", "body": null, "questions": []},
+  {"no": 66, "phase": "中級科目2", "title": "資料倉儲、資料湖、Lakehouse；資料治理", "ref": "中級科目2 4.2", "body": null, "questions": []},
+  {"no": 67, "phase": "中級科目2", "title": "大數據處理：Hadoop（HDFS、MapReduce）", "ref": "中級科目2 4.3 數據處理技術與工具", "body": null, "questions": []},
+  {"no": 68, "phase": "中級科目2", "title": "Spark、批次 vs 串流處理（Kafka、Flink）", "ref": "中級科目2 4.3", "body": null, "questions": []},
+  {"no": 69, "phase": "中級科目2", "title": "分散式運算與雲端大數據服務", "ref": "中級科目2 4.3", "body": null, "questions": []},
+  {"no": 70, "phase": "中級科目2", "title": "統計在大數據中的應用：抽樣、A/B 測試", "ref": "中級科目2 5.1 統計學在大數據中的應用", "body": null, "questions": []},
+  {"no": 71, "phase": "中級科目2", "title": "大數據情境下的統計陷阱：多重比較、辛普森悖論", "ref": "中級科目2 5.1", "body": null, "questions": []},
+  {"no": 72, "phase": "中級科目2", "title": "分析方法：分群（K-means、DBSCAN）、降維（PCA）", "ref": "中級科目2 5.2 常見的大數據分析方法", "body": null, "questions": []},
+  {"no": 73, "phase": "中級科目2", "title": "分析方法：關聯規則（支持度、信賴度、提升度）、時間序列", "ref": "中級科目2 5.2", "body": null, "questions": []},
+  {"no": 74, "phase": "中級科目2", "title": "分析方法：異常偵測、文字探勘、圖分析", "ref": "中級科目2 5.2", "body": null, "questions": []},
+  {"no": 75, "phase": "中級科目2", "title": "數據可視化：圖表選擇原則", "ref": "中級科目2 5.3 數據可視化工具", "body": null, "questions": []},
+  {"no": 76, "phase": "中級科目2", "title": "可視化工具：Matplotlib、Seaborn、Tableau、Power BI、儀表板設計", "ref": "中級科目2 5.3", "body": null, "questions": []},
+  {"no": 77, "phase": "中級科目2", "title": "大數據與機器學習、鑑別式 AI 的應用", "ref": "中級科目2 6.1、6.2", "body": null, "questions": []},
+  {"no": 78, "phase": "中級科目2", "title": "大數據在生成式 AI 的應用：訓練資料、資料品質、合成資料", "ref": "中級科目2 6.3", "body": null, "questions": []},
+  {"no": 79, "phase": "中級科目2", "title": "隱私保護：去識別化、差分隱私、聯邦學習、同態加密", "ref": "中級科目2 6.4 大數據隱私保護、安全與合規", "body": null, "questions": []},
+  {"no": 80, "phase": "總複習", "title": "總複習（一）：科目1 易混淆觀念", "ref": "中級科目1", "body": null, "questions": []},
+  {"no": 81, "phase": "總複習", "title": "總複習（二）：科目2 易混淆觀念", "ref": "中級科目2", "body": null, "questions": []}
+ ]
+}

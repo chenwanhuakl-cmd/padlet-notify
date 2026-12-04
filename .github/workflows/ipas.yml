@@ -1,0 +1,53 @@
+name: iPAS Daily Lesson
+
+on:
+  schedule:
+    # 台灣時間平日 09:30（UTC 01:30）發每日一課。準時靠外部排程（cron-job.org）打 repository_dispatch，
+    # 這個 GitHub 排程只是備援；遲到超過 14:00 就不發，quiz.py 會擋。
+    - cron: "30 1 * * 1-5"
+    # 台灣時間 12:30、21:00：只收按鈕作答，把對錯與解析寫回題目訊息
+    - cron: "30 4 * * 1-5"
+    - cron: "0 13 * * *"
+  #   ipas          → 每日一課（同一天只會發一次）
+  #   ipas-collect  → 只收作答
+  repository_dispatch:
+    types: [ipas, ipas-collect]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "daily = 一般執行；collect = 只收作答；force = 立刻發下一課"
+        required: false
+        default: "daily"
+
+permissions:
+  contents: write
+
+concurrency: ipas
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run iPAS bot
+        env:
+          IPAS_BOT_TOKEN: ${{ secrets.IPAS_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: >-
+          python ipas/quiz.py
+          ${{ (github.event.schedule == '30 4 * * 1-5' || github.event.schedule == '0 13 * * *' || github.event.action == 'ipas-collect' || inputs.mode == 'collect') && '--collect' || '' }}
+          ${{ inputs.mode == 'force' && '--force' || '' }}
+
+      - name: Save state
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add ipas/state.json 2>/dev/null || exit 0
+          git diff --cached --quiet || (git commit -m "update ipas state" && git pull --rebase && git push)
