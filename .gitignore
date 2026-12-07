@@ -43,3 +43,6 @@ ipas/source/
 .context-memory/*.lock
 .context-memory/*.tmp
 .context-memory/*.bak-*
+
+# 先生的消防講義（有版權，另放在 private repo fireexam-bot，這裡不要推）
+fireexam/
