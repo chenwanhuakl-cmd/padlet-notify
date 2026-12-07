@@ -277,8 +277,11 @@ def send_lesson(state, lessons, bank, today):
             f"{lesson['phase']} {phase.index(no) + 1}/{len(phase)}｜總進度 {no}/{len(lessons)}",
             f"<b>{html.escape(lesson['title'])}</b>",
             f"📖 {html.escape(lesson['ref'])}"]
-    footer = ["\n━━━━━━━━━━", stats_line(state, bank), f"今天的練習：{len(qs)} 題 👇"]
-    if ready < LOW_STOCK:
+    footer = ["\n━━━━━━━━━━", stats_line(state, bank)]
+    if qs:
+        footer.append(f"今天的練習：{len(qs)} 題 👇")
+    unwritten = any(not l.get("body") for l in lessons if l["no"] > no)
+    if ready < LOW_STOCK and unwritten:
         footer.append(f"⚠️ 寫好的課程只剩 {ready} 課，記得請 Claude 補下一批")
     send("\n".join(head) + "\n\n" + lesson["body"] + "\n".join(footer))
 
