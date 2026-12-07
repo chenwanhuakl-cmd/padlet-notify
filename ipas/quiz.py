@@ -9,7 +9,9 @@
   * 每課自己的題目（lessons.json 的 questions，附解析）先發。
   * 中級題目一定要刷完：中級科目1／科目2 階段，每天另外補「加練題」，
     數量 = 這個科目還沒發、也沒排進後面課程的題目 ÷ 這個階段剩下的課數（無條件進位），
-    所以中間停發幾天也會在階段結束前發完。要看圖的題目先跳過（之後另外處理）。
+    所以中間停發幾天也會在階段結束前發完。
+  * 看圖題：data/fig/<題號>.jpg 是從公告試題切下的整題截圖（題組題附共同題幹），
+    先傳圖、再傳作答按鈕；沒有截圖的看圖題不出（題庫文字常缺圖或亂掉）。
   * 4/10 之後的複習模式（答錯重練 + 剩下的初級題）之後再加。
 
 作答：題目下面有 A～D 按鈕，按下去會記錄（只算第一次）；下次程式執行時才會把結果
@@ -44,6 +46,7 @@ STATE_FILE = os.path.join(HERE, "state.json")
 LESSONS_FILE = os.path.join(HERE, "data", "lessons.json")
 EXAMS_FILE = os.path.join(HERE, "data", "exams.json")
 HOLIDAYS_FILE = os.path.join(HERE, "data", "holidays.json")
+FIG_DIR = os.path.join(HERE, "data", "fig")
 SEND_FROM_HOUR, SEND_TO_HOUR = 9, 14  # 排程遲到太久就不發，留到下一個上班日
 LOW_STOCK = 3  # 寫好的課只剩這麼多天時提醒補內容
 PHASE_SUBJECT = {"中級科目1": 1, "中級科目2": 2}
@@ -80,6 +83,32 @@ def tg(method, params):
     return res["result"]
 
 
+def send_photo(path, caption):
+    """上傳本機圖片（sendPhoto 要用 multipart/form-data）。"""
+    if DRY:
+        print(f"\n===== sendPhoto =====\n[圖] {os.path.basename(path)}  {caption}")
+        return 0
+    boundary = "----ipas" + os.urandom(8).hex()
+    fields = {"chat_id": os.environ.get("TG_CHAT_ID", "0"), "caption": caption}
+    body = b""
+    for k, v in fields.items():
+        body += f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode("utf-8")
+    with open(path, "rb") as f:
+        body += (f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; '
+                 f'filename="{os.path.basename(path)}"\r\nContent-Type: image/jpeg\r\n\r\n').encode("utf-8")
+        body += f.read() + f"\r\n--{boundary}--\r\n".encode("utf-8")
+    url = f"https://api.telegram.org/bot{os.environ['IPAS_BOT_TOKEN']}/sendPhoto"
+    req = urllib.request.Request(url, data=body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            res = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        res = json.loads(e.read().decode("utf-8") or "{}")
+    if not res.get("ok"):
+        raise RuntimeError(f"Telegram sendPhoto 失敗：{res.get('description', '')}")
+    return res["result"]["message_id"]
+
+
 def send(text, keyboard=None):
     params = {"chat_id": os.environ.get("TG_CHAT_ID", "0"), "text": text,
               "parse_mode": "HTML", "disable_web_page_preview": True}
@@ -110,6 +139,18 @@ def is_workday(day):
     return day.weekday() < 5 and day.isoformat() not in holidays
 
 
+def fig_path(q):
+    """看圖題的截圖路徑；不是看圖題或還沒截圖就回 None。"""
+    if not q.get("figure"):
+        return None
+    path = os.path.join(FIG_DIR, f"{q['id']}.jpg")
+    return path if os.path.exists(path) else None
+
+
+def usable(q):
+    return not q.get("figure") or fig_path(q) is not None
+
+
 def source_label(q):
     return f"{q['year']}年第{q['round']}次 {q['level']} 科目{q['subject']} 第{q['no']}題"
 
@@ -123,7 +164,7 @@ def result_text(q, choice, explain):
              f"{'✅ 答對' if ok else '❌ 答錯'}：你選 {choice}，正解 <b>{q['answer']}</b>"]
     if explain:
         lines.append(f"💡 {html.escape(explain)}")
-    else:
+    elif not fig_path(q):
         lines.append(f"（{q['answer']}）{html.escape(q['options'][q['answer']])}")
     return "\n".join(lines)
 
@@ -167,7 +208,11 @@ def collect(state, bank, explains):
 # ----------------------------------------------------------------------
 def question_text(q, idx, total):
     head = f"📝 練習 {idx}/{total}｜" if idx else "📝 "
-    lines = [f"{head}<i>{source_label(q)}</i>", "", html.escape(q["stem"]), ""]
+    lines = [f"{head}<i>{source_label(q)}</i>", ""]
+    if fig_path(q):
+        lines.append("👆 題目和選項在上面的圖")
+        return "\n".join(lines)
+    lines += [html.escape(q["stem"]), ""]
     lines += [f"({k}) {html.escape(v)}" for k, v in q["options"].items()]
     return "\n".join(lines)
 
@@ -180,7 +225,7 @@ def pick_extras(lesson, lessons, state, bank):
     reserved = {x["id"] for l in lessons if l["no"] >= lesson["no"] for x in l["questions"]}
     sent = state.get("sent", {})
     pool = [q for q in bank.values()
-            if q["level"] == "中級" and q["subject"] == subject and not q.get("figure")
+            if q["level"] == "中級" and q["subject"] == subject and usable(q)
             and q["id"] not in sent and q["id"] not in reserved]
     left = sum(1 for l in lessons if l["phase"] == lesson["phase"] and l["no"] >= lesson["no"])
     n = math.ceil(len(pool) / max(left, 1))
@@ -240,6 +285,8 @@ def send_lesson(state, lessons, bank, today):
 
     sent = state.setdefault("sent", {})
     for i, q in enumerate(qs, 1):
+        if fig_path(q):
+            send_photo(fig_path(q), f"練習 {i}/{len(qs)}｜{source_label(q)}")
         keyboard = [[{"text": k, "callback_data": f"a:{q['id']}:{k}"} for k in q["options"]]]
         text = question_text(q, i, len(qs)) + f"\n\n答案：<tg-spoiler>{q['answer']}</tg-spoiler>（先按按鈕作答再看）"
         mid = send(text, keyboard)
