@@ -13,10 +13,13 @@
   * 截圖題：data/fig/<題號>.jpg 是從公告試題切下的整題截圖，有截圖的題目先傳圖、
     再傳作答按鈕。包括看圖題、題組題（附共同題幹，題庫文字沒有題幹）、含多行程式碼
     的題目。沒有截圖的看圖題不出（題庫文字缺圖）。
-  * 4/10 之後的複習模式（答錯重練 + 剩下的初級題）之後再加。
+  * 複習題：第一輪答錯或根本沒按的題目，隔 2 天起排進每天的題目裡重出；複習答對
+    之後再隔 5 天、12 天各確認一次，都對就畢業不再出現，中間答錯就打回 2 天後重來。
+  * 課程全部發完之後進入複習模式：每天一批題，複習題優先，不夠的用還沒發過的初級題補。
 
 作答：題目下面有 A～D 按鈕，按下去會記錄（只算第一次）；下次程式執行時才會把結果
   與解析寫回那則訊息。想馬上對答案可以點題目下方的遮罩。
+  複習題一律發新訊息（按鈕放在幾天前的舊訊息上會失效），同一題每次複習各自計分。
 
 Telegram 用獨立的 bot（IPAS_BOT_TOKEN）：ipluso 會用 getUpdates 讀自己 bot 的訊息，
   共用同一個 bot 會互相把按鈕事件吃掉。
@@ -52,6 +55,9 @@ FIG_DIR = os.path.join(HERE, "data", "fig")
 SEND_FROM_HOUR, SEND_TO_HOUR = 9, 14  # 排程遲到太久就不發，留到下一個上班日
 LOW_STOCK = 3  # 寫好的課只剩這麼多天時提醒補內容
 PHASE_SUBJECT = {"中級科目1": 1, "中級科目2": 2}
+SRS_WRONG_DAYS, SRS_RIGHT_DAYS = 2, [5, 12]  # 答錯 2 天後再出；答對依序 5、12 天後確認，之後畢業
+REVIEW_PER_DAY = 4   # 課程進行中，每天附幾題複習
+POST_PER_DAY = 10    # 課程發完後每天的題數（複習題優先，不夠的用初級新題補）
 
 DRY = "--dry" in sys.argv
 
@@ -156,11 +162,72 @@ def source_label(q):
 
 
 # ----------------------------------------------------------------------
+# 複習排程
+# ----------------------------------------------------------------------
+def srs_update(state, qid, ok, day):
+    """複習作答後排下一次出現的日子。"""
+    srs = state.setdefault("srs", {})
+    d = datetime.date.fromisoformat(day)
+    if not ok:
+        srs[qid] = {"box": 0, "due": (d + datetime.timedelta(days=SRS_WRONG_DAYS)).isoformat()}
+        return
+    box = srs.get(qid, {}).get("box", 0) + 1
+    # 間隔表用完 = 連續確認夠多次，due 設 None 代表畢業，以後不再排進複習
+    due = None if box > len(SRS_RIGHT_DAYS) else \
+        (d + datetime.timedelta(days=SRS_RIGHT_DAYS[box - 1])).isoformat()
+    srs[qid] = {"box": box, "due": due}
+
+
+def last_seen(state, qid):
+    """這題最後一次出現在聊天室的日期（第一輪發題或複習都算）。"""
+    return max(state.get("reviewed", {}).get(qid, ""),
+               state.get("sent", {}).get(qid, {}).get("date", ""))
+
+
+def due_wrong(state, bank, today):
+    """到期該再練的題，最早到期的在前。還沒發過的題目不算。"""
+    srs, answers, sent = state.get("srs", {}), state.get("answers", {}), state.get("sent", {})
+    out = []
+    for qid, s in sent.items():
+        q = bank.get(qid)
+        if q is None or not usable(q):
+            continue
+        if qid in srs:
+            due = srs[qid]["due"]  # None = 已畢業
+        elif qid not in answers or not answers[qid]["ok"]:
+            due = s["date"]  # 第一輪答錯或沒按：還沒進 SRS，直接排隊
+        else:
+            continue  # 第一輪就答對的不排複習
+        if due and due <= today.isoformat():
+            out.append((due, last_seen(state, qid), qid))
+    return [bank[qid] for _, _, qid in sorted(out)]
+
+
+def pick_review(state, bank, today, n=REVIEW_PER_DAY):
+    """今天要複習的題目。昨天才出現過的先跳過，免得同一題連兩天來。
+
+    間隔要比 SRS_WRONG_DAYS 短一天，否則答錯的題目會被這裡多擋一天，
+    實際變成隔 3 天才重出。發出去沒人按的複習題也靠這道門隔天不重發。
+    """
+    recent = (today - datetime.timedelta(days=SRS_WRONG_DAYS - 1)).isoformat()
+    return [q for q in due_wrong(state, bank, today) if last_seen(state, q["id"]) < recent][:n]
+
+
+def pick_post_new(state, bank, n):
+    """課程發完後拿來補的初級題：沒發過的，依考試新到舊。"""
+    sent = state.get("sent", {})
+    pool = [q for q in bank.values()
+            if q["level"] == "初級" and usable(q) and q["id"] not in sent]
+    pool.sort(key=lambda q: (-q["year"], -q["round"], q["subject"], q["no"]))
+    return pool[:max(n, 0)]
+
+
+# ----------------------------------------------------------------------
 # 收作答
 # ----------------------------------------------------------------------
-def result_text(q, choice, explain):
+def result_text(q, choice, explain, tag="📝 練習"):
     ok = choice == q["answer"]
-    lines = [question_text(q, None, None), "",
+    lines = [question_text(q, None, None, tag), "",
              f"{'✅ 答對' if ok else '❌ 答錯'}：你選 {choice}，正解 <b>{q['answer']}</b>"]
     if explain:
         lines.append(f"💡 {html.escape(explain)}")
@@ -232,19 +299,34 @@ def collect(state, bank, explains):
             print(f"  略過 update {u['update_id']}：按的人/聊天室都不是設定的 TG_CHAT_ID")
             continue
         kind, qid, choice = (cb.get("data", "").split(":") + ["", "", ""])[:3]
-        if kind != "a" or qid not in bank:
+        if kind not in ("a", "r") or qid not in bank:
             print(f"  略過 update {u['update_id']}：認不得的按鈕內容 {cb.get('data')!r}")
             continue
         q = bank[qid]
         answers = state.setdefault("answers", {})
-        first = qid not in answers
-        if first:
-            # 記收到的時間，不要用 cb["message"]["date"]（那是題目發出去的時間）。
-            # 補按幾天前的舊題時，用訊息時間會把作答記成那一天，複習排程會直接歪掉。
-            # 題目何時發出已經記在 state["sent"][qid]["date"] 了。
-            answers[qid] = {"choice": choice, "ok": choice == q["answer"],
-                            "at": datetime.datetime.now(TW).isoformat(timespec="seconds")}
-        print(f"  {qid} 選 {choice}｜{'新紀錄' if first else '之前已作答'}")
+        ok = choice == q["answer"]
+        # 記收到的時間，不要用 cb["message"]["date"]（那是題目發出去的時間）。
+        # 補按幾天前的舊題時，用訊息時間會把作答記成那一天，複習排程會直接歪掉。
+        # 題目何時發出已經記在 state["sent"][qid]["date"] 了。
+        now = datetime.datetime.now(TW).isoformat(timespec="seconds")
+        if kind == "r":
+            # 複習題：同一題會重複出現，所以用「題號@訊息編號」各自計一次
+            key = f"{qid}@{cb['message']['message_id']}"
+            reviews = state.setdefault("review_answers", {})
+            first = key not in reviews
+            if first:
+                reviews[key] = {"choice": choice, "ok": ok, "at": now}
+                if qid not in answers:  # 第一輪沒按、這次才補按的
+                    answers[qid] = {"choice": choice, "ok": ok, "at": now}
+                elif ok and not answers[qid]["ok"]:
+                    answers[qid]["fixed"] = now  # 以前錯、複習答對
+                srs_update(state, qid, ok, now[:10])
+        else:
+            first = qid not in answers
+            if first:
+                answers[qid] = {"choice": choice, "ok": ok, "at": now}
+        print(f"  {qid} 選 {choice}｜{'複習' if kind == 'r' else '第一輪'}"
+              f"｜{'新紀錄' if first else '之前已作答'}")
         try:  # 按鈕事件太舊就不能回覆了，沒關係
             tg("answerCallbackQuery", {"callback_query_id": cb["id"],
                                        "text": "已記錄" if first else "這題已經作答過了"})
@@ -253,8 +335,10 @@ def collect(state, bank, explains):
         if first:
             msg = cb["message"]
             try:
+                tag = "🔁 複習" if kind == "r" else "📝 練習"
                 tg("editMessageText", {"chat_id": msg["chat"]["id"], "message_id": msg["message_id"],
-                                       "text": result_text(q, choice, explains.get(qid)), "parse_mode": "HTML"})
+                                       "text": result_text(q, choice, explains.get(qid), tag),
+                                       "parse_mode": "HTML"})
             except RuntimeError as e:
                 print("更新訊息失敗：", e)
 
@@ -262,8 +346,8 @@ def collect(state, bank, explains):
 # ----------------------------------------------------------------------
 # 出題
 # ----------------------------------------------------------------------
-def question_text(q, idx, total):
-    head = f"📝 練習 {idx}/{total}｜" if idx else "📝 "
+def question_text(q, idx, total, tag="📝 練習"):
+    head = f"{tag} {idx}/{total}｜" if idx else f"{tag.split()[0]} "
     lines = [f"{head}<i>{source_label(q)}</i>", ""]
     if fig_path(q):
         lines.append("👆 題目和選項在上面的圖")
@@ -290,7 +374,26 @@ def pick_extras(lesson, lessons, state, bank):
     return pool[:n]
 
 
-def stats_line(state, bank):
+def send_questions(state, qs, today, review=False, lesson=None):
+    """發一批題目。複習題用 r: 按鈕（每則訊息各自計分），第一輪用 a:（每題只算一次）。"""
+    tag = "🔁 複習" if review else "📝 練習"
+    name = tag.split()[1]
+    for i, q in enumerate(qs, 1):
+        if fig_path(q):
+            send_photo(fig_path(q), f"{name} {i}/{len(qs)}｜{source_label(q)}")
+        keyboard = [[{"text": k, "callback_data": f"{'r' if review else 'a'}:{q['id']}:{k}"}
+                     for k in q["options"]]]
+        text = question_text(q, i, len(qs), tag) + \
+            f"\n\n答案：<tg-spoiler>{q['answer']}</tg-spoiler>（先按按鈕作答再看）"
+        mid = send(text, keyboard)
+        if review:
+            state.setdefault("reviewed", {})[q["id"]] = today.isoformat()
+        else:
+            state.setdefault("sent", {})[q["id"]] = {"date": today.isoformat(), "msg": mid,
+                                                     "lesson": lesson}
+
+
+def stats_line(state, bank, today):
     answers = state.get("answers", {})
     sent = state.get("sent", {})
     last = state.get("last_sent_date")
@@ -306,18 +409,43 @@ def stats_line(state, bank):
     if answers:
         right = sum(a["ok"] for a in answers.values())
         lines.append(f"累計答對 {right}/{len(answers)}（{right * 100 // len(answers)}%）")
+    rev = state.get("review_answers", {})
+    if rev:
+        right = sum(a["ok"] for a in rev.values())
+        lines.append(f"複習作答 {len(rev)} 題、答對 {right}（{right * 100 // len(rev)}%）")
+    # 往後推 60 天來數，連還沒到期的錯題一起算進「待練」
+    waiting = len(due_wrong(state, bank, today + datetime.timedelta(days=60)))
+    if waiting:
+        lines.append(f"錯題待練 {waiting} 題")
     mid = [q for q in bank.values() if q["level"] == "中級"]
     mid_sent = sum(1 for q in mid if q["id"] in sent)
     lines.append(f"中級題庫進度 {mid_sent}/{len(mid)}")
     return "\n".join(lines)
 
 
+def send_after_course(state, bank, today):
+    """課程全部發完之後：每天一批題，複習題優先，不夠的用沒發過的初級題補。"""
+    review = pick_review(state, bank, today, POST_PER_DAY)
+    new = pick_post_new(state, bank, POST_PER_DAY - len(review))
+    if not review and not new:
+        print("課程發完、複習題也清空了，今天沒東西可發")
+        return False
+    left = len(pick_post_new(state, bank, 10 ** 6)) - len(new)
+    head = ["🔁 <b>iPAS 複習模式</b>",
+            f"今天：複習 {len(review)} 題、初級新題 {len(new)} 題",
+            f"初級題庫還剩 {left} 題沒發"]
+    send("\n".join(head) + "\n━━━━━━━━━━\n" + stats_line(state, bank, today))
+    send_questions(state, review, today, review=True)
+    send_questions(state, new, today)
+    state["last_sent_date"] = today.isoformat()
+    return True
+
+
 def send_lesson(state, lessons, bank, today):
     no = state.get("next_lesson", 1)
     lesson = next((l for l in lessons if l["no"] == no), None)
     if lesson is None:
-        print("課程都發完了（複習模式還沒做）")
-        return False
+        return send_after_course(state, bank, today)
     if not lesson.get("body"):
         if state.get("missing_notified") != no:
             send(f"⚠️ 第 {no} 課「{html.escape(lesson['title'])}」的內容還沒寫好，今天先暫停。\n"
@@ -327,6 +455,7 @@ def send_lesson(state, lessons, bank, today):
 
     qs = [bank[x["id"]] for x in lesson["questions"] if x["id"] in bank]
     qs += pick_extras(lesson, lessons, state, bank)
+    review = pick_review(state, bank, today)
 
     ready = sum(1 for l in lessons if l["no"] > no and l.get("body"))
     phase = [l["no"] for l in lessons if l["phase"] == lesson["phase"]]
@@ -334,22 +463,18 @@ def send_lesson(state, lessons, bank, today):
             f"{lesson['phase']} {phase.index(no) + 1}/{len(phase)}｜總進度 {no}/{len(lessons)}",
             f"<b>{html.escape(lesson['title'])}</b>",
             f"📖 {html.escape(lesson['ref'])}"]
-    footer = ["\n━━━━━━━━━━", stats_line(state, bank)]
-    if qs:
-        footer.append(f"今天的練習：{len(qs)} 題 👇")
+    footer = ["\n━━━━━━━━━━", stats_line(state, bank, today)]
+    if qs or review:
+        bits = [f"{len(qs)} 題"] if qs else []
+        bits += [f"複習 {len(review)} 題"] if review else []
+        footer.append("今天的練習：" + "＋".join(bits) + " 👇")
     unwritten = any(not l.get("body") for l in lessons if l["no"] > no)
     if ready < LOW_STOCK and unwritten:
         footer.append(f"⚠️ 寫好的課程只剩 {ready} 課，記得請 Claude 補下一批")
     send("\n".join(head) + "\n\n" + lesson["body"] + "\n".join(footer))
 
-    sent = state.setdefault("sent", {})
-    for i, q in enumerate(qs, 1):
-        if fig_path(q):
-            send_photo(fig_path(q), f"練習 {i}/{len(qs)}｜{source_label(q)}")
-        keyboard = [[{"text": k, "callback_data": f"a:{q['id']}:{k}"} for k in q["options"]]]
-        text = question_text(q, i, len(qs)) + f"\n\n答案：<tg-spoiler>{q['answer']}</tg-spoiler>（先按按鈕作答再看）"
-        mid = send(text, keyboard)
-        sent[q["id"]] = {"date": today.isoformat(), "msg": mid, "lesson": no}
+    send_questions(state, qs, today, lesson=no)
+    send_questions(state, review, today, review=True)
 
     state["next_lesson"] = no + 1
     state["last_sent_date"] = today.isoformat()
