@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "daily = 一般執行；collect = 只收作答；force = 立刻發下一課"
+        description: "daily = 一般執行；collect = 只收作答；force = 立刻發下一課；probe = 只看 Telegram 佇列（不收走）"
         required: false
         default: "daily"
 
@@ -43,6 +43,7 @@ jobs:
           python ipas/quiz.py
           ${{ (github.event.schedule == '30 4 * * 1-5' || github.event.schedule == '0 13 * * *' || github.event.action == 'ipas-collect' || inputs.mode == 'collect') && '--collect' || '' }}
           ${{ inputs.mode == 'force' && '--force' || '' }}
+          ${{ inputs.mode == 'probe' && '--probe' || '' }}
 
       - name: Save state
         if: always()

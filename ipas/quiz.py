@@ -29,6 +29,7 @@ Telegram 用獨立的 bot（IPAS_BOT_TOKEN）：ipluso 會用 getUpdates 讀自�
   （無）      每日執行：先收作答，若今天是上班日、還沒發過、時間在 09～14 點，就發下一課
   --collect   只收作答、更新訊息
   --force     不管日期／時段／是否發過，直接發下一課（手動補發用）
+  --probe     只印出 Telegram 佇列裡還有什麼（不收走），用來查「按了沒反應」
   --dry       本機測試：只印出訊息，不呼叫 Telegram、不存檔
 """
 
@@ -168,19 +169,71 @@ def result_text(q, choice, explain):
     return "\n".join(lines)
 
 
+def probe(state):
+    """只看不收走：按鈕事件到底有沒有進到 Telegram。"""
+    me = tg("getMe", {})
+    print(f"bot = @{me.get('username')}（id={me.get('id')}）")
+    hook = tg("getWebhookInfo", {})
+    print(f"webhook 網址 = {hook.get('url') or '（沒設，正常）'}")
+    print(f"Telegram 說還有 {hook.get('pending_update_count')} 筆更新沒被取走")
+    if hook.get("last_error_message"):
+        print(f"webhook 最後錯誤：{hook['last_error_message']}")
+    print(f"state 的 tg_offset = {state.get('tg_offset')}")
+    # 負數 offset 會保留最後 10 筆、但把更早的視為已確認，診斷用可以接受
+    tail = tg("getUpdates", {"offset": -10, "timeout": 0,
+                             "allowed_updates": ["callback_query", "message"]})
+    print(f"佇列裡列得出 {len(tail)} 筆（最後 10 筆不會被收走）：")
+    for u in tail:
+        cb = u.get("callback_query")
+        if cb:
+            who = cb.get("from", {}).get("id")
+            chat = (cb.get("message") or {}).get("chat", {}).get("id")
+            what = f"按鈕 {cb.get('data')}（按的人 id={who}，聊天室 id={chat}）"
+        else:
+            what = "訊息 " + str((u.get("message") or {}).get("text"))[:30]
+        print(f"  update_id={u['update_id']}  {what}")
+    if not tail:
+        print("  （空的。pending 若也是 0，就是按鈕事件根本沒送到 Telegram）")
+    print(f"設定的 TG_CHAT_ID = {os.environ.get('TG_CHAT_ID')}"
+          "　← 顯示 *** 代表跟上面某個 id 相同（GitHub 會遮蔽 Secret）")
+
+
 def collect(state, bank, explains):
     """讀按鈕事件，記錄第一次作答，並把結果寫回題目訊息。"""
     if DRY:
         return
-    updates = tg("getUpdates", {"offset": state.get("tg_offset", 0), "timeout": 0,
-                                "allowed_updates": ["callback_query"]})
+    off = state.get("tg_offset", 0)
+    kinds = ["callback_query", "message"]  # 一併收走訊息，佇列才不會卡著沒確認的東西
+    # getWebhookInfo 完全不碰佇列，拿它當對照組
+    pending = tg("getWebhookInfo", {}).get("pending_update_count", 0)
+    updates = tg("getUpdates", {"offset": off, "timeout": 0, "allowed_updates": kinds})
+    if pending and not updates:
+        print(f"Telegram 說有 {pending} 筆待收，但 offset={off} 撈不到 → offset 壞掉，改從頭收")
+        off = 0
+        updates = tg("getUpdates", {"offset": 0, "timeout": 0, "allowed_updates": kinds})
+    print(f"收到 {len(updates)} 筆更新（offset={off}，Telegram 說待收 {pending}）")
+    # 心跳：就算這次什麼都沒收到也要讓 state 有變動，否則 workflow 沒東西可 commit，
+    # 從 git log 就分不出「收件沒跑」和「跑了但佇列是空的」。確認穩定後可以拿掉。
+    state["last_collect"] = {
+        "at": datetime.datetime.now(TW).strftime("%Y-%m-%d %H:%M"),
+        "pending": pending,
+        "got": len(updates),
+        "offset_in": off,
+    }
     for u in updates:
         state["tg_offset"] = u["update_id"] + 1
         cb = u.get("callback_query")
-        if not cb or str(cb.get("from", {}).get("id")) != os.environ["TG_CHAT_ID"]:
+        if not cb:
+            continue
+        # TG_CHAT_ID 是「聊天室」id；私訊時它等於按的人 id，但群組裡不是。兩個都比。
+        who = str(cb.get("from", {}).get("id"))
+        chat = str((cb.get("message") or {}).get("chat", {}).get("id"))
+        if os.environ["TG_CHAT_ID"] not in (who, chat):
+            print(f"  略過 update {u['update_id']}：按的人/聊天室都不是設定的 TG_CHAT_ID")
             continue
         kind, qid, choice = (cb.get("data", "").split(":") + ["", "", ""])[:3]
         if kind != "a" or qid not in bank:
+            print(f"  略過 update {u['update_id']}：認不得的按鈕內容 {cb.get('data')!r}")
             continue
         q = bank[qid]
         answers = state.setdefault("answers", {})
@@ -188,6 +241,7 @@ def collect(state, bank, explains):
         if first:
             answers[qid] = {"choice": choice, "ok": choice == q["answer"],
                             "at": datetime.datetime.fromtimestamp(cb["message"]["date"], TW).isoformat()}
+        print(f"  {qid} 選 {choice}｜{'新紀錄' if first else '之前已作答'}")
         try:  # 按鈕事件太舊就不能回覆了，沒關係
             tg("answerCallbackQuery", {"callback_query_id": cb["id"],
                                        "text": "已記錄" if first else "這題已經作答過了"})
@@ -315,6 +369,9 @@ def main():
     explains = {x["id"]: x["explain"] for l in lessons for x in l["questions"] if x.get("explain")}
 
     try:
+        if "--probe" in sys.argv:
+            probe(state)
+            return
         collect(state, bank, explains)
         if "--collect" in sys.argv:
             return
