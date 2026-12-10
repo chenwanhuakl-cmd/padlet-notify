@@ -239,8 +239,11 @@ def collect(state, bank, explains):
         answers = state.setdefault("answers", {})
         first = qid not in answers
         if first:
+            # 記收到的時間，不要用 cb["message"]["date"]（那是題目發出去的時間）。
+            # 補按幾天前的舊題時，用訊息時間會把作答記成那一天，複習排程會直接歪掉。
+            # 題目何時發出已經記在 state["sent"][qid]["date"] 了。
             answers[qid] = {"choice": choice, "ok": choice == q["answer"],
-                            "at": datetime.datetime.fromtimestamp(cb["message"]["date"], TW).isoformat()}
+                            "at": datetime.datetime.now(TW).isoformat(timespec="seconds")}
         print(f"  {qid} 選 {choice}｜{'新紀錄' if first else '之前已作答'}")
         try:  # 按鈕事件太舊就不能回覆了，沒關係
             tg("answerCallbackQuery", {"callback_query_id": cb["id"],
