@@ -421,6 +421,10 @@ def stats_line(state, bank, today):
         if len(done) < len(prev):
             line += f"（還有 {len(prev) - len(done)} 題沒按）"
         lines.append(line)
+    # 漏掉的題目只會愈積愈多，每天提醒一次，順便告訴他怎麼補
+    miss = [qid for qid in sent if qid in bank and qid not in answers]
+    if miss:
+        lines.append(f"📩 累積 {len(miss)} 題沒作答　→ 在這裡打「補答」就重發給你")
     if answers:
         right = sum(a["ok"] for a in answers.values())
         lines.append(f"累計答對 {right}/{len(answers)}（{right * 100 // len(answers)}%）")
@@ -428,8 +432,10 @@ def stats_line(state, bank, today):
     if rev:
         right = sum(a["ok"] for a in rev.values())
         lines.append(f"複習作答 {len(rev)} 題、答對 {right}（{right * 100 // len(rev)}%）")
-    # 往後推 60 天來數，連還沒到期的錯題一起算進「待練」
-    waiting = len(due_wrong(state, bank, today + datetime.timedelta(days=60)))
+    # 往後推 60 天來數，連還沒到期的錯題一起算進「待練」；
+    # 從沒作答的已經在上面那行報過了，不要重複計入
+    waiting = sum(1 for q in due_wrong(state, bank, today + datetime.timedelta(days=60))
+                  if q["id"] in answers)
     if waiting:
         lines.append(f"錯題待練 {waiting} 題")
     mid = [q for q in bank.values() if q["level"] == "中級"]
