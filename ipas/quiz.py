@@ -33,8 +33,11 @@ Telegram 用獨立的 bot（IPAS_BOT_TOKEN）：ipluso 會用 getUpdates 讀自�
   --collect   只收作答、更新訊息
   --force     不管日期／時段／是否發過，直接發下一課（手動補發用）
   --probe     只印出 Telegram 佇列裡還有什麼（不收走），用來查「按了沒反應」
-  --catchup   把還沒作答的題目用新訊息重發一次，隔幾天才補看課程時用
-              （在 Telegram 跟 bot 說「補答」也會觸發，下次收件時就補發）
+  --catchup [日期]
+              把還沒作答的題目用新訊息重發一次，隔幾天才補看課程時用。
+              不給日期就補發兩天以前的（最近兩天的原訊息還在眼前，按鈕也有效）；
+              給日期就只補那一天的，格式 12/15、12-15、1215、2026-12-15 都認。
+              在 Telegram 跟 bot 說「補答」或「補答 12/15」也會觸發，下次收件就補發。
   --dry       本機測試：只印出訊息，不呼叫 Telegram、不存檔
 """
 
@@ -43,6 +46,7 @@ import html
 import json
 import math
 import os
+import re
 import sys
 import urllib.parse
 import urllib.request
@@ -61,6 +65,7 @@ SRS_WRONG_DAYS, SRS_RIGHT_DAYS = 2, [5, 12]  # 答錯 2 天後再出；答對依
 REVIEW_PER_DAY = 4   # 課程進行中，每天附幾題複習
 POST_PER_DAY = 10    # 課程發完後每天的題數（複習題優先，不夠的用初級新題補）
 CATCHUP_MAX = 20     # 一次最多補發幾題
+CATCHUP_SKIP_DAYS = 2  # 最近幾天發的不補發（原訊息還在眼前，按鈕也還有效）
 CATCHUP_WORDS = {"補答", "補題", "catchup", "/catchup"}
 
 DRY = "--dry" in sys.argv
@@ -272,7 +277,7 @@ def probe(state):
 def collect(state, bank, explains):
     """讀按鈕事件，記錄第一次作答，並把結果寫回題目訊息。"""
     if DRY:
-        return False
+        return None
     off = state.get("tg_offset", 0)
     kinds = ["callback_query", "message"]  # 一併收走訊息，佇列才不會卡著沒確認的東西
     # getWebhookInfo 完全不碰佇列，拿它當對照組
@@ -291,17 +296,19 @@ def collect(state, bank, explains):
         "got": len(updates),
         "offset_in": off,
     }
-    asked_catchup = False
+    asked_catchup = None  # None = 沒要求；字串 = 要補答，內容是指定的日期（可為空字串）
     for u in updates:
         state["tg_offset"] = u["update_id"] + 1
         msg = u.get("message")
         if msg:
-            # 在聊天室打「補答」就重發沒作答的題目，不用跑去 GitHub 按按鈕
-            text = (msg.get("text") or "").strip().lower()
+            # 在聊天室打「補答」或「補答 12/15」就重發沒作答的題目，不用跑去 GitHub
+            text = (msg.get("text") or "").strip()
+            word, _, rest = text.partition(" ")
             if str(msg.get("chat", {}).get("id")) == os.environ["TG_CHAT_ID"] \
-                    and text in CATCHUP_WORDS:
-                print(f"  收到「{text}」→ 這次執行會補發沒作答的題目")
-                asked_catchup = True
+                    and word.lower() in CATCHUP_WORDS:
+                asked_catchup = rest.strip()
+                print(f"  收到「{text}」→ 這次執行會補發"
+                      + (f"{asked_catchup} 的題目" if asked_catchup else "沒作答的題目"))
             continue
         cb = u.get("callback_query")
         if not cb:
@@ -462,23 +469,66 @@ def send_after_course(state, bank, today):
     return True
 
 
-def send_catchup(state, bank, today):
+def parse_day(text, today):
+    """把「12/15」「12-15」「1215」「2026-12-15」轉成日期；認不得回 None。"""
+    t = re.sub(r"[年月.\-]", "/", text.strip()).replace("日", "").strip("/")
+    m = re.fullmatch(r"(?:(\d{4})/)?(\d{1,2})/(\d{1,2})", t)
+    if m:
+        year, mon, day = m.group(1), int(m.group(2)), int(m.group(3))
+    elif re.fullmatch(r"\d{4}", t):
+        year, mon, day = None, int(t[:2]), int(t[2:])
+    else:
+        return None
+    try:
+        if year:
+            return datetime.date(int(year), mon, day)
+        d = datetime.date(today.year, mon, day)
+        return d if d <= today else datetime.date(today.year - 1, mon, day)  # 一月補去年十二月
+    except ValueError:
+        return None
+
+
+def send_catchup(state, bank, today, want=""):
     """把還沒作答的題目用新訊息重發一遍。
 
     舊訊息上的按鈕按了收不到時（隔幾天才補看課程最容易遇到），用這個補。
     重發的是新訊息，按鈕一定有效；按下去會照複習題的規則計分並排進 SRS。
     """
+    day = parse_day(want, today) if want else None
+    if want and day is None:
+        send(f"看不懂「{html.escape(want[:20])}」是哪一天。"
+             f"打「補答」補兩天以前的，或「補答 12/15」只補那一天的。")
+        return
     sent, answers = state.get("sent", {}), state.get("answers", {})
     miss = [qid for qid in sent if qid in bank and qid not in answers and usable(bank[qid])]
-    if not miss:
-        send("✅ 沒有漏掉的題目，發出去的都作答過了。")
+    if day:
+        # 指定了日期就照辦，連今天的也補（他說讀完了就是讀完了）
+        old = [qid for qid in miss if sent[qid]["date"] == day.isoformat()]
+        if not old:
+            total = sum(1 for qid in sent if sent[qid]["date"] == day.isoformat())
+            send(f"{day.month}/{day.day} 那天發的 {total} 題都作答過了，沒有要補的。"
+                 if total else f"{day.month}/{day.day} 那天沒發過題目。")
+            return
+    else:
+        # 最近兩天的課可能還沒讀到，重發只會在聊天室多出一份看不懂的題目。
+        # 那幾則原訊息就在上面，按鈕一樣有效，等讀到了再按就好。
+        fresh = (today - datetime.timedelta(days=CATCHUP_SKIP_DAYS)).isoformat()
+        old = [qid for qid in miss if sent[qid]["date"] < fresh]
+    if not old:
+        send(f"✅ 沒有需要補發的題目。" +
+             (f"\n（還有 {len(miss)} 題沒作答，但都是最近兩天發的，直接按原訊息的按鈕就行）"
+              if miss else ""))
         return
-    miss.sort(key=lambda qid: sent[qid]["date"], reverse=True)  # 新的先補，印象比較深
-    qs = [bank[qid] for qid in miss[:CATCHUP_MAX]]
-    left = len(miss) - len(qs)
-    head = f"📩 <b>補答</b>：有 {len(miss)} 題還沒作答，先重發 {len(qs)} 題（新訊息的按鈕才有效）。"
+    old.sort(key=lambda qid: sent[qid]["date"], reverse=True)  # 新的先補，印象比較深
+    qs = [bank[qid] for qid in old[:CATCHUP_MAX]]
+    left = len(old) - len(qs)
+    when = f"{day.month}/{day.day} 那天有" if day else "有"
+    head = f"📩 <b>補答</b>：{when} {len(old)} 題沒作答，先重發 {len(qs)} 題（新訊息的按鈕才有效）。"
     if left:
         head += f"\n剩下 {left} 題，再補答一次就會接著發。"
+    if not day and len(miss) > len(old):
+        head += f"\n最近兩天的 {len(miss) - len(old)} 題沒重發，讀到那課再按原訊息的按鈕就好；" \
+                f"想現在就補可以打「補答 {today.month}/{today.day}」。"
     send(head)
     send_questions(state, qs, today, review=True, tag="📩 補答")
 
@@ -542,9 +592,12 @@ def main():
         if "--probe" in sys.argv:
             probe(state)
             return
-        asked_catchup = collect(state, bank, explains)
-        if asked_catchup or "--catchup" in sys.argv:
-            send_catchup(state, bank, today)
+        want = collect(state, bank, explains)
+        if "--catchup" in sys.argv:  # 命令列的 --catchup [日期] 優先
+            i = sys.argv.index("--catchup") + 1
+            want = sys.argv[i] if i < len(sys.argv) and not sys.argv[i].startswith("-") else ""
+        if want is not None:
+            send_catchup(state, bank, today, want)
             return
         if "--collect" in sys.argv:
             return

@@ -18,6 +18,10 @@ on:
         description: "daily = 一般執行；collect = 只收作答；force = 立刻發下一課；catchup = 重發沒作答的題；probe = 只看 Telegram 佇列（不收走）"
         required: false
         default: "daily"
+      date:
+        description: "catchup 專用：只補這一天發的題（12/15、1215 都可以）；空白＝補兩天以前的全部"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -39,12 +43,15 @@ jobs:
         env:
           IPAS_BOT_TOKEN: ${{ secrets.IPAS_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          # 經環境變數帶進去，不要讓使用者輸入的字串直接拼進 shell 指令
+          IPAS_DATE: ${{ inputs.date }}
         run: >-
           python ipas/quiz.py
           ${{ (github.event.schedule == '30 4 * * 1-5' || github.event.schedule == '0 13 * * *' || github.event.action == 'ipas-collect' || inputs.mode == 'collect') && '--collect' || '' }}
           ${{ inputs.mode == 'force' && '--force' || '' }}
           ${{ inputs.mode == 'probe' && '--probe' || '' }}
           ${{ inputs.mode == 'catchup' && '--catchup' || '' }}
+          ${{ inputs.mode == 'catchup' && '"$IPAS_DATE"' || '' }}
 
       - name: Save state
         if: always()
