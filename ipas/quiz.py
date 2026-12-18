@@ -33,6 +33,8 @@ Telegram 用獨立的 bot（IPAS_BOT_TOKEN）：ipluso 會用 getUpdates 讀自�
   --collect   只收作答、更新訊息
   --force     不管日期／時段／是否發過，直接發下一課（手動補發用）
   --probe     只印出 Telegram 佇列裡還有什麼（不收走），用來查「按了沒反應」
+  --catchup   把還沒作答的題目用新訊息重發一次，隔幾天才補看課程時用
+              （在 Telegram 跟 bot 說「補答」也會觸發，下次收件時就補發）
   --dry       本機測試：只印出訊息，不呼叫 Telegram、不存檔
 """
 
@@ -58,6 +60,8 @@ PHASE_SUBJECT = {"中級科目1": 1, "中級科目2": 2}
 SRS_WRONG_DAYS, SRS_RIGHT_DAYS = 2, [5, 12]  # 答錯 2 天後再出；答對依序 5、12 天後確認，之後畢業
 REVIEW_PER_DAY = 4   # 課程進行中，每天附幾題複習
 POST_PER_DAY = 10    # 課程發完後每天的題數（複習題優先，不夠的用初級新題補）
+CATCHUP_MAX = 20     # 一次最多補發幾題
+CATCHUP_WORDS = {"補答", "補題", "catchup", "/catchup"}
 
 DRY = "--dry" in sys.argv
 
@@ -268,7 +272,7 @@ def probe(state):
 def collect(state, bank, explains):
     """讀按鈕事件，記錄第一次作答，並把結果寫回題目訊息。"""
     if DRY:
-        return
+        return False
     off = state.get("tg_offset", 0)
     kinds = ["callback_query", "message"]  # 一併收走訊息，佇列才不會卡著沒確認的東西
     # getWebhookInfo 完全不碰佇列，拿它當對照組
@@ -287,8 +291,18 @@ def collect(state, bank, explains):
         "got": len(updates),
         "offset_in": off,
     }
+    asked_catchup = False
     for u in updates:
         state["tg_offset"] = u["update_id"] + 1
+        msg = u.get("message")
+        if msg:
+            # 在聊天室打「補答」就重發沒作答的題目，不用跑去 GitHub 按按鈕
+            text = (msg.get("text") or "").strip().lower()
+            if str(msg.get("chat", {}).get("id")) == os.environ["TG_CHAT_ID"] \
+                    and text in CATCHUP_WORDS:
+                print(f"  收到「{text}」→ 這次執行會補發沒作答的題目")
+                asked_catchup = True
+            continue
         cb = u.get("callback_query")
         if not cb:
             continue
@@ -341,6 +355,7 @@ def collect(state, bank, explains):
                                        "parse_mode": "HTML"})
             except RuntimeError as e:
                 print("更新訊息失敗：", e)
+    return asked_catchup
 
 
 # ----------------------------------------------------------------------
@@ -374,9 +389,9 @@ def pick_extras(lesson, lessons, state, bank):
     return pool[:n]
 
 
-def send_questions(state, qs, today, review=False, lesson=None):
+def send_questions(state, qs, today, review=False, lesson=None, tag=None):
     """發一批題目。複習題用 r: 按鈕（每則訊息各自計分），第一輪用 a:（每題只算一次）。"""
-    tag = "🔁 複習" if review else "📝 練習"
+    tag = tag or ("🔁 複習" if review else "📝 練習")
     name = tag.split()[1]
     for i, q in enumerate(qs, 1):
         if fig_path(q):
@@ -441,6 +456,27 @@ def send_after_course(state, bank, today):
     return True
 
 
+def send_catchup(state, bank, today):
+    """把還沒作答的題目用新訊息重發一遍。
+
+    舊訊息上的按鈕按了收不到時（隔幾天才補看課程最容易遇到），用這個補。
+    重發的是新訊息，按鈕一定有效；按下去會照複習題的規則計分並排進 SRS。
+    """
+    sent, answers = state.get("sent", {}), state.get("answers", {})
+    miss = [qid for qid in sent if qid in bank and qid not in answers and usable(bank[qid])]
+    if not miss:
+        send("✅ 沒有漏掉的題目，發出去的都作答過了。")
+        return
+    miss.sort(key=lambda qid: sent[qid]["date"], reverse=True)  # 新的先補，印象比較深
+    qs = [bank[qid] for qid in miss[:CATCHUP_MAX]]
+    left = len(miss) - len(qs)
+    head = f"📩 <b>補答</b>：有 {len(miss)} 題還沒作答，先重發 {len(qs)} 題（新訊息的按鈕才有效）。"
+    if left:
+        head += f"\n剩下 {left} 題，再補答一次就會接著發。"
+    send(head)
+    send_questions(state, qs, today, review=True, tag="📩 補答")
+
+
 def send_lesson(state, lessons, bank, today):
     no = state.get("next_lesson", 1)
     lesson = next((l for l in lessons if l["no"] == no), None)
@@ -500,7 +536,10 @@ def main():
         if "--probe" in sys.argv:
             probe(state)
             return
-        collect(state, bank, explains)
+        asked_catchup = collect(state, bank, explains)
+        if asked_catchup or "--catchup" in sys.argv:
+            send_catchup(state, bank, today)
+            return
         if "--collect" in sys.argv:
             return
         force = "--force" in sys.argv
