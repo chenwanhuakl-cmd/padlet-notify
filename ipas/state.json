@@ -322,10 +322,10 @@
   }
  },
  "last_collect": {
-  "at": "2026-12-18 17:43",
-  "pending": 3,
-  "got": 2,
-  "offset_in": 245048601
+  "at": "2026-12-18 17:46",
+  "pending": 2,
+  "got": 0,
+  "offset_in": 0
  },
  "tg_offset": 245048603,
  "reviewed": {
