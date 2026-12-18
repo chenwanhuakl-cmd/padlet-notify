@@ -63,6 +63,7 @@ LOW_STOCK = 3  # 寫好的課只剩這麼多天時提醒補內容
 PHASE_SUBJECT = {"中級科目1": 1, "中級科目2": 2}
 SRS_WRONG_DAYS, SRS_RIGHT_DAYS = 2, [5, 12]  # 答錯 2 天後再出；答對依序 5、12 天後確認，之後畢業
 REVIEW_PER_DAY = 4   # 課程進行中，每天附幾題複習
+REVIEW_BACKOFF_MAX = 14  # 複習題連續發出去沒人按，間隔逐次加倍，最多拉到幾天
 POST_PER_DAY = 10    # 課程發完後每天的題數（複習題優先，不夠的用初級新題補）
 CATCHUP_MAX = 20     # 一次最多補發幾題
 CATCHUP_SKIP_DAYS = 2  # 最近幾天發的不補發（原訊息還在眼前，按鈕也還有效）
@@ -212,14 +213,27 @@ def due_wrong(state, bank, today):
     return [bank[qid] for _, _, qid in sorted(out)]
 
 
-def pick_review(state, bank, today, n=REVIEW_PER_DAY):
-    """今天要複習的題目。昨天才出現過的先跳過，免得同一題連兩天來。
+def review_gap(state, qid):
+    """這題距離上次出現要隔幾天才准再出。
 
-    間隔要比 SRS_WRONG_DAYS 短一天，否則答錯的題目會被這裡多擋一天，
-    實際變成隔 3 天才重出。發出去沒人按的複習題也靠這道門隔天不重發。
+    基本是 SRS_WRONG_DAYS（扣一天，否則答錯的題目會被多擋一天，實際變成隔 3 天）。
+    連續發出去都沒人按的，間隔逐次加倍：沒讀到那一課的題目不該每兩天洗一次版，
+    它會自己退到十四天一次，另外靠統計列的「累積 N 題沒作答」和「補答」處理。
     """
-    recent = (today - datetime.timedelta(days=SRS_WRONG_DAYS - 1)).isoformat()
-    return [q for q in due_wrong(state, bank, today) if last_seen(state, q["id"]) < recent][:n]
+    tries = state.get("review_tries", {}).get(qid, 0)
+    return min(SRS_WRONG_DAYS * 2 ** max(tries - 1, 0), REVIEW_BACKOFF_MAX)
+
+
+def pick_review(state, bank, today, n=REVIEW_PER_DAY):
+    """今天要複習的題目。"""
+    out = []
+    for q in due_wrong(state, bank, today):
+        gap = datetime.timedelta(days=review_gap(state, q["id"]) - 1)
+        if last_seen(state, q["id"]) < (today - gap).isoformat():
+            out.append(q)
+            if len(out) >= n:
+                break
+    return out
 
 
 def pick_post_new(state, bank, n):
@@ -342,10 +356,12 @@ def collect(state, bank, explains):
                 elif ok and not answers[qid]["ok"]:
                     answers[qid]["fixed"] = now  # 以前錯、複習答對
                 srs_update(state, qid, ok, now[:10])
+                state.get("review_tries", {}).pop(qid, None)  # 有人按了，間隔歸零
         else:
             first = qid not in answers
             if first:
                 answers[qid] = {"choice": choice, "ok": ok, "at": now}
+                state.get("review_tries", {}).pop(qid, None)
         print(f"  {qid} 選 {choice}｜{'複習' if kind == 'r' else '第一輪'}"
               f"｜{'新紀錄' if first else '之前已作答'}")
         try:  # 按鈕事件太舊就不能回覆了，沒關係
@@ -396,7 +412,7 @@ def pick_extras(lesson, lessons, state, bank):
     return pool[:n]
 
 
-def send_questions(state, qs, today, review=False, lesson=None, tag=None):
+def send_questions(state, qs, today, review=False, lesson=None, tag=None, count_try=True):
     """發一批題目。複習題用 r: 按鈕（每則訊息各自計分），第一輪用 a:（每題只算一次）。"""
     tag = tag or ("🔁 複習" if review else "📝 練習")
     name = tag.split()[1]
@@ -410,6 +426,9 @@ def send_questions(state, qs, today, review=False, lesson=None, tag=None):
         mid = send(text, keyboard)
         if review:
             state.setdefault("reviewed", {})[q["id"]] = today.isoformat()
+            if count_try:  # 排程發出去的才計次，補答是他自己要的不算
+                tries = state.setdefault("review_tries", {})
+                tries[q["id"]] = tries.get(q["id"], 0) + 1
         else:
             state.setdefault("sent", {})[q["id"]] = {"date": today.isoformat(), "msg": mid,
                                                      "lesson": lesson}
@@ -530,7 +549,7 @@ def send_catchup(state, bank, today, want=""):
         head += f"\n最近兩天的 {len(miss) - len(old)} 題沒重發，讀到那課再按原訊息的按鈕就好；" \
                 f"想現在就補可以打「補答 {today.month}/{today.day}」。"
     send(head)
-    send_questions(state, qs, today, review=True, tag="📩 補答")
+    send_questions(state, qs, today, review=True, tag="📩 補答", count_try=False)
 
 
 def send_lesson(state, lessons, bank, today):
