@@ -302,25 +302,26 @@ def collect(state, bank, explains):
         off = 0
         updates = tg("getUpdates", {"offset": 0, "timeout": 0, "allowed_updates": kinds})
     print(f"收到 {len(updates)} 筆更新（offset={off}，Telegram 說待收 {pending}）")
-    # 心跳：就算這次什麼都沒收到也要讓 state 有變動，否則 workflow 沒東西可 commit，
-    # 從 git log 就分不出「收件沒跑」和「跑了但佇列是空的」。確認穩定後可以拿掉。
-    state["last_collect"] = {
-        "at": datetime.datetime.now(TW).strftime("%Y-%m-%d %H:%M"),
-        "pending": pending,
-        "got": len(updates),
-        "offset_in": off,
-    }
+    # 有東西才記一筆，沒事的那幾十次不要寫——state 沒變動 workflow 就不會 commit，
+    # 每小時收一次才不會洗出一堆空 commit。收件到底有沒有跑，看 Actions 的執行紀錄。
+    if updates or pending:
+        state["last_collect"] = {
+            "at": datetime.datetime.now(TW).strftime("%Y-%m-%d %H:%M"),
+            "pending": pending,
+            "got": len(updates),
+            "offset_in": off,
+        }
     asked_catchup = None  # None = 沒要求；字串 = 要補答，內容是指定的日期（可為空字串）
     for u in updates:
         state["tg_offset"] = u["update_id"] + 1
         msg = u.get("message")
         if msg:
-            # 在聊天室打「補答」或「補答 12/15」就重發沒作答的題目，不用跑去 GitHub
+            # 在聊天室打「補答」或「補答 12/15」就重發沒作答的題目，不用跑去 GitHub。
+            # 用前綴比對：中文輸入法常打出全形空白，也有人直接寫「補答12/15」。
             text = (msg.get("text") or "").strip()
-            word, _, rest = text.partition(" ")
-            if str(msg.get("chat", {}).get("id")) == os.environ["TG_CHAT_ID"] \
-                    and word.lower() in CATCHUP_WORDS:
-                asked_catchup = rest.strip()
+            word = next((w for w in CATCHUP_WORDS if text.lower().startswith(w)), None)
+            if word and str(msg.get("chat", {}).get("id")) == os.environ["TG_CHAT_ID"]:
+                asked_catchup = text[len(word):].strip()
                 print(f"  收到「{text}」→ 這次執行會補發"
                       + (f"{asked_catchup} 的題目" if asked_catchup else "沒作答的題目"))
             continue
