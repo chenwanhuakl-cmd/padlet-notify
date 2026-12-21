@@ -33,6 +33,8 @@ Telegram 用獨立的 bot（IPAS_BOT_TOKEN）：ipluso 會用 getUpdates 讀自�
   --collect   只收作答、更新訊息
   --force     不管日期／時段／是否發過，直接發下一課（手動補發用）
   --probe     只印出 Telegram 佇列裡還有什麼（不收走），用來查「按了沒反應」
+  在 Telegram 打「進度」會回報目前統計和還有哪幾天的題沒作答。
+
   --catchup [日期]
               把還沒作答的題目用新訊息重發一次，隔幾天才補看課程時用。
               不給日期就補發兩天以前的（最近兩天的原訊息還在眼前，按鈕也有效）；
@@ -41,6 +43,7 @@ Telegram 用獨立的 bot（IPAS_BOT_TOKEN）：ipluso 會用 getUpdates 讀自�
   --dry       本機測試：只印出訊息，不呼叫 Telegram、不存檔
 """
 
+import collections
 import datetime
 import html
 import json
@@ -69,6 +72,7 @@ COLLECT_ROUNDS = 10  # 一次執行最多向 Telegram 撈幾批更新（一批�
 CATCHUP_MAX = 20     # 一次最多補發幾題
 CATCHUP_SKIP_DAYS = 2  # 最近幾天發的不補發（原訊息還在眼前，按鈕也還有效）
 CATCHUP_WORDS = {"補答", "補題", "catchup", "/catchup"}
+STATUS_WORDS = {"進度", "狀態", "status", "/status"}
 
 DRY = "--dry" in sys.argv
 
@@ -292,13 +296,14 @@ def probe(state):
 def collect(state, bank, explains):
     """讀按鈕事件，記錄第一次作答，並把結果寫回題目訊息。"""
     if DRY:
-        return None
+        return {"catchup": None, "status": False}
     off = state.get("tg_offset", 0)
     off_in = off
     kinds = ["callback_query", "message"]  # 一併收走訊息，佇列才不會卡著沒確認的東西
     # getWebhookInfo 完全不碰佇列，拿它當對照組
     pending = tg("getWebhookInfo", {}).get("pending_update_count", 0)
-    asked_catchup = None  # None = 沒要求；字串 = 要補答，內容是指定的日期（可為空字串）
+    # catchup：None = 沒要求，字串 = 要補答（內容是指定的日期，可為空字串）
+    req = {"catchup": None, "status": False}
     got = 0
     # getUpdates 一次不保證把佇列清空（一口氣按十幾題就會分好幾批回來），
     # 所以要撈到撈不出東西為止。只撈一批的話每跑一次只消化一小撮，
@@ -313,9 +318,7 @@ def collect(state, bank, explains):
         if not updates:
             break
         got += len(updates)
-        asked = handle(state, updates, bank, explains)
-        if asked is not None:
-            asked_catchup = asked
+        handle(state, updates, bank, explains, req)
         off = updates[-1]["update_id"] + 1
     print(f"收到 {got} 筆更新（offset={off_in}，Telegram 說待收 {pending}）")
     # 有東西才記一筆，沒事的那幾十次不要寫——state 沒變動 workflow 就不會 commit，
@@ -327,12 +330,14 @@ def collect(state, bank, explains):
             "got": got,
             "offset_in": off_in,
         }
-    return asked_catchup
+    miss = sum(1 for qid in state.get("sent", {}) if qid not in state.get("answers", {}))
+    print(f"目前已發 {len(state.get('sent', {}))} 題、已答 {len(state.get('answers', {}))} 題"
+          f"、還沒作答 {miss} 題")
+    return req
 
 
-def handle(state, updates, bank, explains):
-    """處理一批更新，回報這批裡有沒有人要求補答（沒有就回 None）。"""
-    asked_catchup = None
+def handle(state, updates, bank, explains, req):
+    """處理一批更新。聊天室裡打的指令記到 req 裡，由 main 決定怎麼回應。"""
     for u in updates:
         state["tg_offset"] = u["update_id"] + 1
         msg = u.get("message")
@@ -340,11 +345,16 @@ def handle(state, updates, bank, explains):
             # 在聊天室打「補答」或「補答 12/15」就重發沒作答的題目，不用跑去 GitHub。
             # 用前綴比對：中文輸入法常打出全形空白，也有人直接寫「補答12/15」。
             text = (msg.get("text") or "").strip()
+            if str(msg.get("chat", {}).get("id")) != os.environ["TG_CHAT_ID"]:
+                continue
             word = next((w for w in CATCHUP_WORDS if text.lower().startswith(w)), None)
-            if word and str(msg.get("chat", {}).get("id")) == os.environ["TG_CHAT_ID"]:
-                asked_catchup = text[len(word):].strip()
+            if word:
+                req["catchup"] = text[len(word):].strip()
                 print(f"  收到「{text}」→ 這次執行會補發"
-                      + (f"{asked_catchup} 的題目" if asked_catchup else "沒作答的題目"))
+                      + (f"{req['catchup']} 的題目" if req["catchup"] else "沒作答的題目"))
+            elif text.lower() in STATUS_WORDS:
+                req["status"] = True
+                print(f"  收到「{text}」→ 回報目前進度")
             continue
         cb = u.get("callback_query")
         if not cb:
@@ -400,7 +410,6 @@ def handle(state, updates, bank, explains):
                                        "parse_mode": "HTML"})
             except RuntimeError as e:
                 print("更新訊息失敗：", e)
-    return asked_catchup
 
 
 # ----------------------------------------------------------------------
@@ -508,6 +517,21 @@ def send_after_course(state, bank, today):
     send_questions(state, new, today)
     state["last_sent_date"] = today.isoformat()
     return True
+
+
+def status_text(state, bank, today):
+    """在聊天室打「進度」時回的內容：還有沒有漏掉的題，漏在哪幾天。"""
+    sent, answers = state.get("sent", {}), state.get("answers", {})
+    miss = [qid for qid in sent if qid in bank and qid not in answers]
+    lines = ["📊 <b>目前進度</b>", stats_line(state, bank, today)]
+    if miss:
+        by = collections.Counter(sent[qid]["date"] for qid in miss)
+        lines.append("\n還沒作答的：")
+        lines += [f"　{d[5:].replace('-', '/')}　{n} 題" for d, n in sorted(by.items())]
+        lines.append("\n打「補答」重發兩天以前的，或「補答 12/15」指定某一天。")
+    else:
+        lines.append("\n✅ 發出去的題目全部都作答過了。")
+    return "\n".join(lines)
 
 
 def parse_day(text, today):
@@ -633,12 +657,17 @@ def main():
         if "--probe" in sys.argv:
             probe(state)
             return
-        want = collect(state, bank, explains)
+        req = collect(state, bank, explains)
+        if req["status"]:
+            send(status_text(state, bank, today))
+        want = req["catchup"]
         if "--catchup" in sys.argv:  # 命令列的 --catchup [日期] 優先
             i = sys.argv.index("--catchup") + 1
             want = sys.argv[i] if i < len(sys.argv) and not sys.argv[i].startswith("-") else ""
         if want is not None:
             send_catchup(state, bank, today, want)
+            return
+        if req["status"]:
             return
         if "--collect" in sys.argv:
             return
