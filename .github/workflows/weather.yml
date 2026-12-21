@@ -26,8 +26,8 @@ jobs:
     # 05:50 啟動的要等 75 分鐘到 07:05，所以給 120 分鐘
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Rain forecast
