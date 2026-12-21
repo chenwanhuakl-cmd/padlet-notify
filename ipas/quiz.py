@@ -299,7 +299,9 @@ def collect(state, bank, explains):
         return {"catchup": None, "status": False}
     off = state.get("tg_offset", 0)
     off_in = off
-    kinds = ["callback_query", "message"]  # 一併收走訊息，佇列才不會卡著沒確認的東西
+    # 不要設 allowed_updates：沒列到的型別 Telegram 會直接丟掉不給，
+    # 但 pending_update_count 照算，於是變成「說有 N 筆卻一筆也撈不到」的假警報，
+    # 而且那些被丟掉的到底是什麼永遠看不到。全部收下來，認不得的印出型別。
     # getWebhookInfo 完全不碰佇列，拿它當對照組
     pending = tg("getWebhookInfo", {}).get("pending_update_count", 0)
     # catchup：None = 沒要求，字串 = 要補答（內容是指定的日期，可為空字串）
@@ -309,8 +311,7 @@ def collect(state, bank, explains):
     # 所以要撈到撈不出東西為止。只撈一批的話每跑一次只消化一小撮，
     # 使用者按完整批題目後會以為系統漏掉他的作答。
     for _ in range(COLLECT_ROUNDS):
-        updates = tg("getUpdates", {"offset": off, "timeout": 0,
-                                    "allowed_updates": kinds, "limit": 100})
+        updates = tg("getUpdates", {"offset": off, "timeout": 0, "limit": 100})
         if not updates and pending and not got and off:
             print(f"Telegram 說有 {pending} 筆待收，但 offset={off} 撈不到 → offset 壞掉，改從頭收")
             off = 0
@@ -358,6 +359,8 @@ def handle(state, updates, bank, explains, req):
             continue
         cb = u.get("callback_query")
         if not cb:
+            print(f"  略過 update {u['update_id']}：型別 "
+                  + "、".join(k for k in u if k != "update_id"))
             continue
         # TG_CHAT_ID 是「聊天室」id；私訊時它等於按的人 id，但群組裡不是。兩個都比。
         who = str(cb.get("from", {}).get("id"))
