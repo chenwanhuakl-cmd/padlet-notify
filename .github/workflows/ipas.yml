@@ -63,17 +63,23 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add ipas/state.json 2>/dev/null || exit 0
-          git diff --cached --quiet && exit 0
-          git commit -m "update ipas state"
-          # 推不上去就重試。訊息在這一步之前就已經發到 Telegram 了，
-          # state 沒存成功的話下一輪會以為今天還沒發，整天的課會再發一遍。
+          # 發課的那一輪和每小時收作答的那一輪會同時在跑，兩邊都改了 state.json。
+          # 直接 rebase 必定文字衝突，整輪進度就沒了——可是課早就發到 Telegram，
+          # 下一輪會再發一遍（火災學 bot 的 fire #204、#225 就是這樣重複發課）。
+          # 所以改成：抓遠端最新版，在 JSON 層級合併，再接到最新的 main 上面推。
           for i in 1 2 3 4 5; do
-            if git pull --rebase origin main && git push origin HEAD:main; then exit 0; fi
-            git rebase --abort 2>/dev/null || true
-            sleep $((i * 10))
+            git fetch -q origin main
+            git show origin/main:ipas/state.json > /tmp/remote-state.json 2>/dev/null || echo '{}' > /tmp/remote-state.json
+            python ipas/tools/merge_state.py /tmp/remote-state.json ipas/state.json ipas/state.json
+            git reset -q --soft origin/main
+            git add ipas/state.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -q -m "update ipas state"
+            if git push -q origin HEAD:main; then exit 0; fi
+            echo "推不上去（第 $i 次），重新抓遠端合併再試"
+            sleep $((i * 5))
           done
-          echo "state 推不上去，這一輪的進度沒存到" >&2
+          echo "state 存不回去，這一輪的進度沒留下來" >&2
           exit 1
 
       - name: Tell Telegram the run failed
