@@ -65,6 +65,7 @@ SRS_WRONG_DAYS, SRS_RIGHT_DAYS = 2, [5, 12]  # 答錯 2 天後再出；答對依
 REVIEW_PER_DAY = 4   # 課程進行中，每天附幾題複習
 REVIEW_BACKOFF_MAX = 14  # 複習題連續發出去沒人按，間隔逐次加倍，最多拉到幾天
 POST_PER_DAY = 10    # 課程發完後每天的題數（複習題優先，不夠的用初級新題補）
+COLLECT_ROUNDS = 10  # 一次執行最多向 Telegram 撈幾批更新（一批最多 100 筆）
 CATCHUP_MAX = 20     # 一次最多補發幾題
 CATCHUP_SKIP_DAYS = 2  # 最近幾天發的不補發（原訊息還在眼前，按鈕也還有效）
 CATCHUP_WORDS = {"補答", "補題", "catchup", "/catchup"}
@@ -293,25 +294,45 @@ def collect(state, bank, explains):
     if DRY:
         return None
     off = state.get("tg_offset", 0)
+    off_in = off
     kinds = ["callback_query", "message"]  # 一併收走訊息，佇列才不會卡著沒確認的東西
     # getWebhookInfo 完全不碰佇列，拿它當對照組
     pending = tg("getWebhookInfo", {}).get("pending_update_count", 0)
-    updates = tg("getUpdates", {"offset": off, "timeout": 0, "allowed_updates": kinds})
-    if pending and not updates:
-        print(f"Telegram 說有 {pending} 筆待收，但 offset={off} 撈不到 → offset 壞掉，改從頭收")
-        off = 0
-        updates = tg("getUpdates", {"offset": 0, "timeout": 0, "allowed_updates": kinds})
-    print(f"收到 {len(updates)} 筆更新（offset={off}，Telegram 說待收 {pending}）")
+    asked_catchup = None  # None = 沒要求；字串 = 要補答，內容是指定的日期（可為空字串）
+    got = 0
+    # getUpdates 一次不保證把佇列清空（一口氣按十幾題就會分好幾批回來），
+    # 所以要撈到撈不出東西為止。只撈一批的話每跑一次只消化一小撮，
+    # 使用者按完整批題目後會以為系統漏掉他的作答。
+    for _ in range(COLLECT_ROUNDS):
+        updates = tg("getUpdates", {"offset": off, "timeout": 0,
+                                    "allowed_updates": kinds, "limit": 100})
+        if not updates and pending and not got and off:
+            print(f"Telegram 說有 {pending} 筆待收，但 offset={off} 撈不到 → offset 壞掉，改從頭收")
+            off = 0
+            continue
+        if not updates:
+            break
+        got += len(updates)
+        asked = handle(state, updates, bank, explains)
+        if asked is not None:
+            asked_catchup = asked
+        off = updates[-1]["update_id"] + 1
+    print(f"收到 {got} 筆更新（offset={off_in}，Telegram 說待收 {pending}）")
     # 有東西才記一筆，沒事的那幾十次不要寫——state 沒變動 workflow 就不會 commit，
     # 每小時收一次才不會洗出一堆空 commit。收件到底有沒有跑，看 Actions 的執行紀錄。
-    if updates or pending:
+    if got or pending:
         state["last_collect"] = {
             "at": datetime.datetime.now(TW).strftime("%Y-%m-%d %H:%M"),
             "pending": pending,
-            "got": len(updates),
-            "offset_in": off,
+            "got": got,
+            "offset_in": off_in,
         }
-    asked_catchup = None  # None = 沒要求；字串 = 要補答，內容是指定的日期（可為空字串）
+    return asked_catchup
+
+
+def handle(state, updates, bank, explains):
+    """處理一批更新，回報這批裡有沒有人要求補答（沒有就回 None）。"""
+    asked_catchup = None
     for u in updates:
         state["tg_offset"] = u["update_id"] + 1
         msg = u.get("message")
