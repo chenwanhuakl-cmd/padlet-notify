@@ -4,7 +4,12 @@ on:
   schedule:
     # 台灣時間平日 09:30（UTC 01:30）發每日一課。準時靠外部排程（cron-job.org）打 repository_dispatch，
     # 這個 GitHub 排程只是備援；遲到超過 14:00 就不發，quiz.py 會擋。
+    # 備援排三個時段：GitHub 的排程誤點好幾小時是常態，只有一個的話
+    # 一旦 cron-job.org 沒送到，課就會拖到中午過後才發（火災學 bot 12/19、12/20 就是這樣）。
+    # 已經發過的當天不會再發（quiz.py 看 last_sent_date），多排幾次沒有副作用。
     - cron: "30 1 * * 1-5"
+    - cron: "40 2 * * 1-5"
+    - cron: "40 3 * * 1-5"
     # 台灣時間 09:00～23:00 每小時收一次按鈕作答：把對錯與解析寫回題目訊息，
     # 順便看他有沒有在聊天室打「補答」。沒收到東西就不會改 state，也就不會 commit。
     - cron: "0 1-15 * * *"
@@ -59,4 +64,25 @@ jobs:
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add ipas/state.json 2>/dev/null || exit 0
-          git diff --cached --quiet || (git commit -m "update ipas state" && git pull --rebase && git push)
+          git diff --cached --quiet && exit 0
+          git commit -m "update ipas state"
+          # 推不上去就重試。訊息在這一步之前就已經發到 Telegram 了，
+          # state 沒存成功的話下一輪會以為今天還沒發，整天的課會再發一遍。
+          for i in 1 2 3 4 5; do
+            if git pull --rebase origin main && git push origin HEAD:main; then exit 0; fi
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 10))
+          done
+          echo "state 推不上去，這一輪的進度沒存到" >&2
+          exit 1
+
+      - name: Tell Telegram the run failed
+        if: failure()
+        env:
+          IPAS_BOT_TOKEN: ${{ secrets.IPAS_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          curl -sS -X POST "https://api.telegram.org/bot$IPAS_BOT_TOKEN/sendMessage" \
+            --form-string "chat_id=$TG_CHAT_ID" \
+            --form-string "text=⚠️ iPAS 機器人這次執行失敗了，課程可能沒發出去、或進度沒存檔。$RUN_URL"
