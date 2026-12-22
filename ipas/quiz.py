@@ -34,6 +34,8 @@ Telegram 用獨立的 bot（IPAS_BOT_TOKEN）：ipluso 會用 getUpdates 讀自�
   --force     不管日期／時段／是否發過，直接發下一課（手動補發用）
   --probe     只印出 Telegram 佇列裡還有什麼（不收走），用來查「按了沒反應」
   在 Telegram 打「進度」會回報目前統計和還有哪幾天的題沒作答。
+  收到作答的那一輪還會自己回報當天進度：沒按完就提醒還剩幾題，按完就報成績。
+  只有在「這一輪真的收到新作答」時才發，沒人作答的那十幾輪完全安靜。
 
   --catchup [日期]
               把還沒作答的題目用新訊息重發一次，隔幾天才補看課程時用。
@@ -296,7 +298,7 @@ def probe(state):
 def collect(state, bank, explains):
     """讀按鈕事件，記錄第一次作答，並把結果寫回題目訊息。"""
     if DRY:
-        return {"catchup": None, "status": False}
+        return {"catchup": None, "status": False, "new": 0}
     off = state.get("tg_offset", 0)
     off_in = off
     # 不要設 allowed_updates：沒列到的型別 Telegram 會直接丟掉不給，
@@ -305,8 +307,9 @@ def collect(state, bank, explains):
     # getWebhookInfo 完全不碰佇列，拿它當對照組
     pending = tg("getWebhookInfo", {}).get("pending_update_count", 0)
     # catchup：None = 沒要求，字串 = 要補答（內容是指定的日期，可為空字串）
-    req = {"catchup": None, "status": False}
+    req = {"catchup": None, "status": False, "new": 0}
     got = 0
+    before = answered_count(state)
     # getUpdates 一次不保證把佇列清空（一口氣按十幾題就會分好幾批回來），
     # 所以要撈到撈不出東西為止。只撈一批的話每跑一次只消化一小撮，
     # 使用者按完整批題目後會以為系統漏掉他的作答。
@@ -321,7 +324,11 @@ def collect(state, bank, explains):
         got += len(updates)
         handle(state, updates, bank, explains, req)
         off = updates[-1]["update_id"] + 1
-    print(f"收到 {got} 筆更新（offset={off_in}，Telegram 說待收 {pending}）")
+    # 「收到幾筆更新」跟「新增幾筆作答」是兩回事：重複按同一題也算一筆更新。
+    # 12/22 那次就是對同一題按了三次，光看 got 會以為系統吃掉了別題的按鍵。
+    req["new"] = answered_count(state) - before
+    print(f"收到 {got} 筆更新、新增 {req['new']} 筆作答"
+          f"（offset={off_in}，Telegram 說待收 {pending}）")
     # 有東西才記一筆，沒事的那幾十次不要寫——state 沒變動 workflow 就不會 commit，
     # 每小時收一次才不會洗出一堆空 commit。收件到底有沒有跑，看 Actions 的執行紀錄。
     if got or pending:
@@ -537,6 +544,38 @@ def status_text(state, bank, today):
     return "\n".join(lines)
 
 
+def answered_count(state):
+    """作答總筆數。複習題一併算，不然複習期收到的作答會被當成沒進展。"""
+    return len(state.get("answers", {})) + len(state.get("review_answers", {}))
+
+
+def progress_note(state, bank, today):
+    """剛收到新作答的那一輪才叫：今天的題沒按完就提醒，按完就報成績。回 None 代表不用發。
+
+    每小時收一次，按下去到有回應最久要等一小時，中間畫面上只有一個轉圈圈——
+    「排隊中」和「根本沒送出去」長得一模一樣。12/22 就因此對同一題按了三次，
+    另外三題的按鍵始終沒進到 Telegram 卻看不出來。所以只要這一輪真的收到
+    東西，就主動回報一次還剩幾題，哪幾下沒進來馬上就知道。
+    """
+    sent, answers = state.get("sent", {}), state.get("answers", {})
+    todays = [qid for qid in sent if qid in bank and sent[qid]["date"] == today.isoformat()]
+    done = [qid for qid in todays if qid in answers]
+    if not done:
+        return None
+    # 補答舊題也會讓 collect 收到新作答，但今天的進度沒變，不要重複報一樣的話
+    seen = state.get("progress_note", {})
+    if seen.get("date") == today.isoformat() and seen.get("done", 0) >= len(done):
+        return None
+    state["progress_note"] = {"date": today.isoformat(), "done": len(done)}
+    right = sum(answers[qid]["ok"] for qid in done)
+    left = len(todays) - len(done)
+    if not left:
+        return f"✅ 今天 {len(todays)} 題全部答完，答對 {right}/{len(done)}。"
+    return (f"📬 今天 {len(todays)} 題，已答 {len(done)}、<b>還有 {left} 題沒按</b>，"
+            f"答對 {right}/{len(done)}。\n"
+            f"按鈕按下去如果題目沒變成解析，就是那一下沒送出去，再按一次就好。")
+
+
 def parse_day(text, today):
     """把「12/15」「12-15」「1215」「2026-12-15」轉成日期；認不得回 None。"""
     t = re.sub(r"[年月.\-]", "/", text.strip()).replace("日", "").strip("/")
@@ -663,6 +702,11 @@ def main():
         req = collect(state, bank, explains)
         if req["status"]:
             send(status_text(state, bank, today))
+        elif req["new"]:
+            # 剛按完東西的那一輪才回報；打過「進度」就不要再重複一次
+            note = progress_note(state, bank, today)
+            if note:
+                send(note)
         want = req["catchup"]
         if "--catchup" in sys.argv:  # 命令列的 --catchup [日期] 優先
             i = sys.argv.index("--catchup") + 1

@@ -36,6 +36,10 @@ def merge(a, b, path=()):
             return a if a.get("box", 0) >= b.get("box", 0) else b
         if path == ("last_collect",):
             return a if a.get("at", "") >= b.get("at", "") else b
+        if path == ("progress_note",):
+            # date 和 done 綁在一起：逐欄位取大的會把昨天的題數配上今天的日期，
+            # 今天就要答超過那個數字才會再回報進度。整筆取日期新的（同日取多的）。
+            return max((a, b), key=lambda x: (x.get("date", ""), x.get("done", 0)))
         out = dict(a)
         for k, v in b.items():
             out[k] = merge(a[k], v, path + (k,)) if k in a else v
