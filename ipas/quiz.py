@@ -17,6 +17,14 @@
     之後再隔 5 天、12 天各確認一次，都對就畢業不再出現，中間答錯就打回 2 天後重來。
   * 課程全部發完之後進入複習模式：每天一批題，複習題優先，不夠的用還沒發過的初級題補。
 
+作答有兩種方式：
+  * 按 A～D 按鈕。方便，但 Telegram 會把沒及時回應的按鈕事件丟掉——每小時才收一次件，
+    按完超過一兩分鐘就收不到了（12/24 按 7 題只進來 2 題；先生那邊更慘，一天 20 題
+    常常只收到 0～2 題）。
+  * 左滑回覆那則題目、打一個選項字母。文字訊息會在 Telegram 留 24 小時，不會掉。
+    回覆哪一則就算哪一題，不用管題號；複習題重發的那一則也分得開。
+  兩種都只算第一次作答。
+
 作答：題目下面有 A～D 按鈕，按下去會記錄（只算第一次）；下次程式執行時才會把結果
   與解析寫回那則訊息。想馬上對答案可以點題目下方的遮罩。
   複習題一律發新訊息（按鈕放在幾天前的舊訊息上會失效），同一題每次複習各自計分。
@@ -75,6 +83,7 @@ CATCHUP_MAX = 20     # 一次最多補發幾題
 CATCHUP_SKIP_DAYS = 2  # 最近幾天發的不補發（原訊息還在眼前，按鈕也還有效）
 CATCHUP_WORDS = {"補答", "補題", "catchup", "/catchup"}
 STATUS_WORDS = {"進度", "狀態", "status", "/status"}
+MSGS_KEEP = 800  # 「訊息編號 → 題號」對照表留幾筆（一天約 10 筆，夠回頭補答兩個月前的）
 
 DRY = "--dry" in sys.argv
 
@@ -344,6 +353,95 @@ def collect(state, bank, explains):
     return req
 
 
+def seed_msgs(state):
+    """把既有的 sent 補進對照表，讓「回覆作答」對以前發過的題目也有效。"""
+    msgs = state.setdefault("msgs", {})
+    for qid, s in state.get("sent", {}).items():
+        if s.get("msg") and str(s["msg"]) not in msgs:
+            msgs[str(s["msg"])] = qid
+    if len(msgs) > MSGS_KEEP:
+        for old in sorted(msgs, key=int)[:len(msgs) - MSGS_KEEP]:
+            del msgs[old]
+
+
+def remember_msg(state, mid, qid):
+    """記住「哪則訊息是哪一題」，讓回覆那則訊息就能作答。只留最近的，不要無限長。"""
+    msgs = state.setdefault("msgs", {})
+    msgs[str(mid)] = qid
+    if len(msgs) > MSGS_KEEP:
+        for old in sorted(msgs, key=int)[:len(msgs) - MSGS_KEEP]:
+            del msgs[old]
+
+
+def record_answer(state, q, choice, review, message_id):
+    """記一筆作答，回傳「是不是第一次」。按鈕和「回覆題目打字母」共用這一條路。"""
+    qid = q["id"]
+    answers = state.setdefault("answers", {})
+    ok = choice == q["answer"]
+    # 記收到的時間，不要用訊息自己的 date（那是題目發出去的時間）。
+    # 補答幾天前的舊題時，用訊息時間會把作答記成那一天，複習排程會直接歪掉。
+    # 題目何時發出已經記在 state["sent"][qid]["date"] 了。
+    now = datetime.datetime.now(TW).isoformat(timespec="seconds")
+    if review:
+        # 複習題：同一題會重複出現，所以用「題號@訊息編號」各自計一次
+        key = f"{qid}@{message_id}"
+        reviews = state.setdefault("review_answers", {})
+        first = key not in reviews
+        if first:
+            reviews[key] = {"choice": choice, "ok": ok, "at": now}
+            if qid not in answers:  # 第一輪沒按、這次才補按的
+                answers[qid] = {"choice": choice, "ok": ok, "at": now}
+            elif ok and not answers[qid]["ok"]:
+                answers[qid]["fixed"] = now  # 以前錯、複習答對
+            srs_update(state, qid, ok, now[:10])
+            state.get("review_tries", {}).pop(qid, None)  # 有人答了，間隔歸零
+    else:
+        first = qid not in answers
+        if first:
+            answers[qid] = {"choice": choice, "ok": ok, "at": now}
+            state.get("review_tries", {}).pop(qid, None)
+    return first
+
+
+def write_result(q, choice, explains, chat_id, message_id, review):
+    """把對錯和解析寫回那則題目訊息。"""
+    try:
+        tg("editMessageText", {
+            "chat_id": chat_id, "message_id": message_id,
+            "text": result_text(q, choice, explains.get(q["id"]),
+                                "🔁 複習" if review else "📝 練習"),
+            "parse_mode": "HTML"})
+    except RuntimeError as e:
+        print("更新訊息失敗：", e)
+
+
+def answer_by_reply(state, bank, explains, msg):
+    """回覆某則題目訊息、內容是一個選項字母 → 當成那一題的作答。
+
+    按鈕事件會被 Telegram 丟掉（按完超過一兩分鐘才收件就收不到了），
+    文字訊息不會：它會在伺服器上留 24 小時。所以左滑回覆打一個字母，
+    是目前唯一保證不漏的作答方式。
+    """
+    target = str(msg["reply_to_message"]["message_id"])
+    qid = state.get("msgs", {}).get(target)
+    if not qid or qid not in bank:
+        return False
+    q = bank[qid]
+    choice = re.sub(r"[^A-Za-z]", "", msg.get("text") or "").upper()
+    if choice not in q["options"]:
+        send(f"「{html.escape((msg.get('text') or '')[:20])}」不是這題的選項，"
+             f"這題可以回 {'／'.join(sorted(q['options']))}。")
+        return True
+    # 第一輪的題目，sent 裡記的就是那則訊息；對不上代表是複習／補答發的那一則
+    review = str(state.get("sent", {}).get(qid, {}).get("msg")) != target
+    first = record_answer(state, q, choice, review, target)
+    print(f"  {qid} 回覆 {choice}｜{'複習' if review else '第一輪'}"
+          f"｜{'新紀錄' if first else '之前已作答'}")
+    if first:
+        write_result(q, choice, explains, msg["chat"]["id"], int(target), review)
+    return True
+
+
 def handle(state, updates, bank, explains, req):
     """處理一批更新。聊天室裡打的指令記到 req 裡，由 main 決定怎麼回應。"""
     for u in updates:
@@ -354,6 +452,8 @@ def handle(state, updates, bank, explains, req):
             # 用前綴比對：中文輸入法常打出全形空白，也有人直接寫「補答12/15」。
             text = (msg.get("text") or "").strip()
             if str(msg.get("chat", {}).get("id")) != os.environ["TG_CHAT_ID"]:
+                continue
+            if msg.get("reply_to_message") and answer_by_reply(state, bank, explains, msg):
                 continue
             word = next((w for w in CATCHUP_WORDS if text.lower().startswith(w)), None)
             if word:
@@ -380,31 +480,9 @@ def handle(state, updates, bank, explains, req):
             print(f"  略過 update {u['update_id']}：認不得的按鈕內容 {cb.get('data')!r}")
             continue
         q = bank[qid]
-        answers = state.setdefault("answers", {})
-        ok = choice == q["answer"]
-        # 記收到的時間，不要用 cb["message"]["date"]（那是題目發出去的時間）。
-        # 補按幾天前的舊題時，用訊息時間會把作答記成那一天，複習排程會直接歪掉。
-        # 題目何時發出已經記在 state["sent"][qid]["date"] 了。
-        now = datetime.datetime.now(TW).isoformat(timespec="seconds")
-        if kind == "r":
-            # 複習題：同一題會重複出現，所以用「題號@訊息編號」各自計一次
-            key = f"{qid}@{cb['message']['message_id']}"
-            reviews = state.setdefault("review_answers", {})
-            first = key not in reviews
-            if first:
-                reviews[key] = {"choice": choice, "ok": ok, "at": now}
-                if qid not in answers:  # 第一輪沒按、這次才補按的
-                    answers[qid] = {"choice": choice, "ok": ok, "at": now}
-                elif ok and not answers[qid]["ok"]:
-                    answers[qid]["fixed"] = now  # 以前錯、複習答對
-                srs_update(state, qid, ok, now[:10])
-                state.get("review_tries", {}).pop(qid, None)  # 有人按了，間隔歸零
-        else:
-            first = qid not in answers
-            if first:
-                answers[qid] = {"choice": choice, "ok": ok, "at": now}
-                state.get("review_tries", {}).pop(qid, None)
-        print(f"  {qid} 選 {choice}｜{'複習' if kind == 'r' else '第一輪'}"
+        review = kind == "r"
+        first = record_answer(state, q, choice, review, cb["message"]["message_id"])
+        print(f"  {qid} 選 {choice}｜{'複習' if review else '第一輪'}"
               f"｜{'新紀錄' if first else '之前已作答'}")
         try:  # 按鈕事件太舊就不能回覆了，沒關係
             tg("answerCallbackQuery", {"callback_query_id": cb["id"],
@@ -412,14 +490,8 @@ def handle(state, updates, bank, explains, req):
         except RuntimeError:
             pass
         if first:
-            msg = cb["message"]
-            try:
-                tag = "🔁 複習" if kind == "r" else "📝 練習"
-                tg("editMessageText", {"chat_id": msg["chat"]["id"], "message_id": msg["message_id"],
-                                       "text": result_text(q, choice, explains.get(qid), tag),
-                                       "parse_mode": "HTML"})
-            except RuntimeError as e:
-                print("更新訊息失敗：", e)
+            write_result(q, choice, explains, cb["message"]["chat"]["id"],
+                         cb["message"]["message_id"], review)
 
 
 # ----------------------------------------------------------------------
@@ -462,9 +534,13 @@ def send_questions(state, qs, today, review=False, lesson=None, tag=None, count_
             send_photo(fig_path(q), f"{name} {i}/{len(qs)}｜{source_label(q)}")
         keyboard = [[{"text": k, "callback_data": f"{'r' if review else 'a'}:{q['id']}:{k}"}
                      for k in q["options"]]]
+        # 按鈕方便，但 Telegram 會把沒及時回應的按鈕事件丟掉（每小時才收一次件，
+        # 按完一兩分鐘就收不到了）。回覆這則訊息打字母是文字訊息，留 24 小時不會掉。
         text = question_text(q, i, len(qs), tag) + \
-            f"\n\n答案：<tg-spoiler>{q['answer']}</tg-spoiler>（先按按鈕作答再看）"
+            f"\n\n答案：<tg-spoiler>{q['answer']}</tg-spoiler>（先作答再看）" \
+            f"\n<i>按鈕沒反應的話，左滑回覆這則訊息打 {'／'.join(sorted(q['options']))} 也可以</i>"
         mid = send(text, keyboard)
+        remember_msg(state, mid, q["id"])
         if review:
             state.setdefault("reviewed", {})[q["id"]] = today.isoformat()
             if count_try:  # 排程發出去的才計次，補答是他自己要的不算
@@ -573,8 +649,8 @@ def progress_note(state, bank, today):
         return f"✅ 今天 {len(todays)} 題全部答完，答對 {right}/{len(done)}。"
     return (f"📬 今天 {len(todays)} 題，已答 {len(done)}、<b>還有 {left} 題沒按</b>，"
             f"答對 {right}/{len(done)}。\n"
-            f"沒按到的那幾題往上滑再按一次。（按下去當場不會變成解析，要等下一輪收件才會，"
-            f"所以按的當下沒反應是正常的，不代表沒收到。）")
+            f"沒進來的那幾題，<b>左滑回覆那則題目、打一個字母</b>就行（按鈕常常會掉，"
+            f"回覆不會）。題目要等下一輪收件才變成解析，當下沒反應是正常的。")
 
 
 def parse_day(text, today):
@@ -700,6 +776,7 @@ def main():
         if "--probe" in sys.argv:
             probe(state)
             return
+        seed_msgs(state)
         req = collect(state, bank, explains)
         if req["status"]:
             send(status_text(state, bank, today))
