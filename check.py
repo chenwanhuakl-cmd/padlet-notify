@@ -19,6 +19,7 @@ import json
 import os
 import re
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -96,17 +97,57 @@ def is_today_card(item, today):
     return card_date(item) == (today.month, today.day)
 
 
+def notify(text):
+    data = urllib.parse.urlencode({
+        "chat_id": os.environ["TG_CHAT_ID"],
+        "text": text[:4000],
+        "disable_web_page_preview": "true",
+    }).encode()
+    fetch(f"https://api.telegram.org/bot{os.environ['TG_BOT_TOKEN']}/sendMessage", data)
+
+
 def send(item, label):
     msg = f"📚 聯絡簿{label}：{item['title']}\n\n{item['text'] or '(無文字內容)'}"
     if item["image"]:
         msg += "\n\n🖼 有附圖，請點下方連結查看"
     msg += f"\n\n{item['link']}"
-    data = urllib.parse.urlencode({
-        "chat_id": os.environ["TG_CHAT_ID"],
-        "text": msg[:4000],
-        "disable_web_page_preview": "true",
-    }).encode()
-    fetch(f"https://api.telegram.org/bot{os.environ['TG_BOT_TOKEN']}/sendMessage", data)
+    notify(msg)
+
+
+def save_state(state):
+    with open(STATE_FILE, "w", encoding="utf-8") as f:
+        json.dump(state, f, indent=0, sort_keys=True)
+
+
+def read_feed(state, today, first_run=False):
+    """抓 RSS。網址失效時回 None，並通知一次（不是每 10 分鐘紅一次就算了）。
+
+    這個排程一天跑 60 次，整輪 raise 只會在 Actions 頁面堆一牆紅字，
+    人不去翻就不知道——12/23 失效，隔天才發現。改成：
+      4xx（網址／權限問題，不會自己好）→ 通知一次、正常結束，等人去換網址。
+      其他（逾時、5xx）→ 照舊讓這一輪失敗，下一輪自己會再試。
+    """
+    try:
+        items = load_items(os.environ["FEED_URL"])
+    except urllib.error.HTTPError as e:
+        if not 400 <= e.code < 500 or first_run:
+            # first_run 還沒有 state 檔，這裡寫下去會變成一份只有 feed_error 的
+            # 殘缺狀態，等網址修好那一輪就會把現有貼文全部當成新的發一遍。
+            raise
+        if state.get("feed_error") != today.isoformat():
+            notify(f"⚠️ 聯絡簿抓不到了：RSS 網址回 HTTP {e.code}。\n\n"
+                   f"請在瀏覽器開一次那個網址確認。多半是 Padlet 的分享連結被重新產生、"
+                   f"或聯絡簿改成不公開了。\n"
+                   f"換好網址後到 GitHub → Settings → Secrets and variables → Actions "
+                   f"更新 FEED_URL，就會自己恢復。\n\n"
+                   f"（在修好之前每天只提醒這一次，不會一直吵。）")
+            state["feed_error"] = today.isoformat()
+            save_state(state)
+        print(f"RSS 網址失效（HTTP {e.code}），等換網址。已通知。")
+        return None
+    if state.pop("feed_error", None):
+        notify("✅ 聯絡簿的 RSS 網址恢復正常了，繼續監控。")
+    return items
 
 
 def main():
@@ -131,7 +172,9 @@ def main():
             print("今天不用上課，不檢查")
             return
 
-    items = load_items(os.environ["FEED_URL"])
+    items = read_feed(state, today, first_run)
+    if items is None:
+        return
     # 除錯用：只印日期，不印內容
     dates = sorted({d for d in map(card_date, items) if d})
     print(f"共 {len(items)} 篇，有日期的卡片 {len(dates)} 篇，"
@@ -171,8 +214,7 @@ def main():
     elif state.get("done"):
         new_state["done"] = state["done"]
     if new_state != state:
-        with open(STATE_FILE, "w", encoding="utf-8") as f:
-            json.dump(new_state, f, indent=0, sort_keys=True)
+        save_state(new_state)
     if first_run:
         print(f"第一次執行，已記錄 {len(items)} 篇現有貼文（不發通知）")
 
