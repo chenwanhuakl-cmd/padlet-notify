@@ -9,12 +9,12 @@
   "11": "P6-0001-3",
   "12": "P6-0001-4"
  },
- "tg_offset": 987213366,
+ "tg_offset": 987213367,
  "last_collect": {
-  "at": "2026-12-24 17:58",
-  "pending": 2,
-  "got": 2,
-  "offset_in": 987213364
+  "at": "2026-12-24 21:40",
+  "pending": 1,
+  "got": 1,
+  "offset_in": 987213366
  },
  "round_no": 1,
  "sent": {
@@ -107,6 +107,24 @@
     "P5-0001"
    ],
    "context": "The marketing team's ------- to the new campaign has been overwhelmingly positive.",
+   "done": []
+  },
+  "extension": {
+   "first": "2026-12-24",
+   "count": 1,
+   "from": [
+    "P6-0001-4"
+   ],
+   "context": "We appreciate your ---(4)--- during the transition.",
+   "done": []
+  },
+  "corridor": {
+   "first": "2026-12-24",
+   "count": 1,
+   "from": [
+    "P6-0001-4"
+   ],
+   "context": "We appreciate your ---(4)--- during the transition.",
    "done": []
   }
  }
