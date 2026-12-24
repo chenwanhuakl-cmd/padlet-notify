@@ -18,7 +18,18 @@
   python toeic/quiz.py --probe      只看 Telegram 佇列，不收走
   python toeic/quiz.py --dry        什麼都不送，印在畫面上
 
-在 Telegram 聊天室裡打「進度」看統計，打「補答」重發漏掉的題。
+在 Telegram 聊天室裡可以打：
+  進度   統計、答對率對應的分數帶、最常錯的考點
+  錯題   錯題本，照考點分組
+  單字   生字本
+  補答   重發沒作答的題（「補答 12/26」只補那一天）
+  刪單字 xxx   把已經會了的字從生字本移掉
+
+左滑回覆一則題目：
+  打一個字母     → 作答
+  打英文單字     → 記生字（可以一次多個，空格或逗號隔開）
+這是兩件獨立的事，同一題先回 C 再回單字、或顛倒過來，都可以。
+Part 6／7 的文章那一則也可以回覆，一律當成記生字（文章沒有選項）。
 """
 
 import collections
@@ -37,6 +48,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STATE_FILE = os.path.join(HERE, "state.json")
 QUESTIONS_FILE = os.path.join(HERE, "data", "questions.json")
 PASSAGES_FILE = os.path.join(HERE, "data", "passages.json")
+GLOSSARY_FILE = os.path.join(HERE, "data", "glossary.json")
 CONFIG_FILE = os.path.join(HERE, "data", "config.json")
 
 TOKEN_ENV, CHAT_ENV = "TOEIC_BOT_TOKEN", "TG_CHAT_ID"
@@ -49,6 +61,24 @@ CATCHUP_SKIP_DAYS = 1  # 最近幾天發的不補發（原訊息還在眼前，�
 CATCHUP_WORDS = ("補答", "補題", "catchup", "/catchup")
 STATUS_WORDS = {"進度", "狀態", "status", "/status"}
 WRONG_WORDS = {"錯題", "錯的", "wrong", "/wrong"}
+VOCAB_WORDS = {"單字", "生字", "vocab", "/vocab"}
+DROP_WORDS = ("刪單字", "刪生字", "會了", "/dropvocab")
+# 回覆題目時打這些字不算生字——多半是她在講話，不是在標單字
+STOPWORDS = {
+    "the", "a", "an", "is", "are", "was", "were", "be", "been", "being", "am",
+    "to", "of", "in", "on", "at", "for", "and", "or", "but", "it", "its",
+    "this", "that", "these", "those", "i", "you", "he", "she", "they", "we",
+    "my", "your", "his", "her", "their", "our", "me", "him", "them", "us",
+    "do", "does", "did", "don", "doesn", "didn", "not", "no", "yes", "nope",
+    "what", "which", "who", "whom", "how", "why", "when", "where", "all",
+    "can", "cant", "will", "would", "should", "could", "may", "might", "must",
+    "have", "has", "had", "so", "if", "as", "by", "with", "from", "up", "out",
+    "about", "into", "than", "then", "there", "here", "too", "very", "just",
+    "know", "knows", "mean", "means", "meaning", "word", "words", "sorry",
+    "ok", "okay", "thanks", "thank", "yeah", "hmm", "um", "idk", "wtf",
+}
+MIN_WORD = 2     # 幾個字母以上才算一個單字
+VOCAB_MAX = 12   # 一則訊息最多記幾個，貼到整段文章時擋一下
 MSGS_KEEP = 800  # 「訊息編號 → 題號」對照表留幾筆
 TG_TRIES = 4     # Telegram 連不上時重試幾次（GitHub runner 偶發 connection reset）
 LOW_STOCK = 3    # 沒發過的新題剩不到幾輪的量時，提醒補題
@@ -318,16 +348,18 @@ def answered_count(state):
     return len(state.get("answers", {})) + len(state.get("review_answers", {}))
 
 
-def collect(state, bank):
+def collect(state, bank, passages, glossary):
     """讀按鈕事件與文字訊息，記錄第一次作答，並把結果寫回題目訊息。"""
     if DRY:
-        return {"catchup": None, "status": False, "wrong": False, "new": 0}
+        return {"catchup": None, "status": False, "wrong": False,
+                "vocab": False, "drop": None, "new": 0}
     off = state.get("tg_offset", 0)
     off_in = off
     # 不要設 allowed_updates：沒列到的型別 Telegram 會直接丟掉不給，
     # 但 pending_update_count 照算，於是變成「說有 N 筆卻一筆也撈不到」的假警報。
     pending = tg("getWebhookInfo", {}).get("pending_update_count", 0)
-    req = {"catchup": None, "status": False, "wrong": False, "new": 0}
+    req = {"catchup": None, "status": False, "wrong": False,
+           "vocab": False, "drop": None, "new": 0}
     got = 0
     before = answered_count(state)
     # getUpdates 一次不保證把佇列清空（一口氣按十幾題就會分好幾批回來），要撈到空為止
@@ -340,7 +372,7 @@ def collect(state, bank):
         if not updates:
             break
         got += len(updates)
-        handle(state, updates, bank, req)
+        handle(state, updates, bank, passages, glossary, req)
         off = updates[-1]["update_id"] + 1
     req["new"] = answered_count(state) - before
     print(f"收到 {got} 筆更新、新增 {req['new']} 筆作答"
@@ -362,6 +394,7 @@ def seed_msgs(state):
         if s.get("msg") and str(s["msg"]) not in msgs:
             msgs[str(s["msg"])] = qid
     trim_msgs(msgs)
+    trim_msgs(state.setdefault("pmsgs", {}))
 
 
 def trim_msgs(msgs):
@@ -375,6 +408,14 @@ def remember_msg(state, mid, qid):
     msgs = state.setdefault("msgs", {})
     msgs[str(mid)] = qid
     trim_msgs(msgs)
+
+
+def remember_passage(state, mid, pid):
+    """記住「哪則訊息是哪一篇文章」。Part 6／7 的生字多半在文章裡，
+    她會很自然地回覆文章那一則，不是回覆題目。"""
+    pmsgs = state.setdefault("pmsgs", {})
+    pmsgs[str(mid)] = pid
+    trim_msgs(pmsgs)
 
 
 def record_answer(state, q, choice, review, message_id):
@@ -417,22 +458,219 @@ def write_result(q, choice, chat_id, message_id, review):
         print("更新訊息失敗：", e)
 
 
-def answer_by_reply(state, bank, msg):
-    """回覆某則題目訊息、內容是一個選項字母 → 當成那一題的作答。
+def extract_words(text):
+    """從一段話裡挑出英文單字。連字號和所有格撇號留著（state-of-the-art、company's）。"""
+    out = []
+    for raw in re.findall(r"[A-Za-z][A-Za-z'\-]*", text or ""):
+        w = raw.strip("'-").lower()
+        if len(w) >= MIN_WORD and w not in STOPWORDS and w not in out:
+            out.append(w)
+    return out[:VOCAB_MAX]
+
+
+def question_context(q, passages):
+    """這個字出現在哪句話裡。生字單獨記沒有用，要連句子一起留著。"""
+    if q.get("passage") and q["passage"] in passages:
+        m = re.search(r"\((\d+)\)", q["stem"])
+        if m:  # Part 6：去文章裡找挖空的那一行
+            text = passages[q["passage"]]["text"]
+            mark = f"---({m.group(1)})---"
+            for para in text.split("\n\n"):
+                if mark in para:
+                    return re.sub(r"\s+", " ", para).strip()
+        return re.sub(r"\s+", " ", q["stem"]).strip()
+    return re.sub(r"\s+", " ", q["stem"]).strip()
+
+
+def passage_context(passage, word):
+    """這個字出現在文章的哪一段。找不到就回整篇的第一段，至少有個上下文。"""
+    paras = [x for x in passage["text"].split("\n\n") if x.strip()]
+    pat = re.compile(r"\b" + re.escape(word) + r"\w*", re.I)
+    for para in paras:
+        if pat.search(para):
+            return re.sub(r"\s+", " ", para).strip()
+    return re.sub(r"\s+", " ", paras[0]).strip() if paras else ""
+
+
+def record_vocab(state, words, src, context_for):
+    """把生字記進生字本，回傳 [(單字, 是不是第一次標)]。
+
+    src 是來源的 id（題號或文章編號），context_for(word) 給這個字的上下文句子。
+    """
+    vocab = state.setdefault("vocab", {})
+    today = datetime.datetime.now(TW).date().isoformat()
+    out = []
+    for w in words:
+        v = vocab.get(w)
+        if v is None:
+            vocab[w] = {"first": today, "count": 1, "from": [src],
+                        "context": context_for(w), "done": []}
+            out.append((w, True))
+        else:
+            v["count"] = v.get("count", 1) + 1
+            v["last"] = today
+            if src not in v.setdefault("from", []):
+                v["from"].append(src)
+            if not v.get("context"):
+                v["context"] = context_for(w)
+            out.append((w, False))
+    return out
+
+
+def gloss_lookup(w, glossary):
+    """查字庫。查不到就把字尾還原再試一次——她標的常常是變化形
+    （arrives、notified、responsibilities），字庫裡收的是原形。
+    回 (字庫裡的那個字, 詞條)，都查不到回 (None, None)。"""
+    if w in glossary:
+        return w, glossary[w]
+    c = []
+    if w.endswith("ies"):
+        c.append(w[:-3] + "y")
+    if w.endswith("ied"):
+        c.append(w[:-3] + "y")
+    if w.endswith("es"):
+        c += [w[:-2], w[:-1]]
+    if w.endswith("s"):
+        c.append(w[:-1])
+    if w.endswith("ed"):
+        c += [w[:-2], w[:-1]]
+    if w.endswith("ing"):
+        c += [w[:-3], w[:-3] + "e"]
+    if w.endswith("ally"):
+        c.append(w[:-4])
+    if w.endswith("ly"):
+        c.append(w[:-2])
+    for x in list(c):  # 雙寫子音：shipped → ship、running → run
+        if len(x) > 3 and x[-1] == x[-2] and x[-1] not in "aeiou":
+            c.append(x[:-1])
+    for x in c:
+        if len(x) >= MIN_WORD and x in glossary:
+            return x, glossary[x]
+    return None, None
+
+
+def gloss_line(w, glossary):
+    base, g = gloss_lookup(w, glossary)
+    if not g:
+        return None
+    shown = f"{w} → {base}" if base != w else w
+    bits = [f"<b>{html.escape(shown)}</b>"]
+    if g.get("pos"):
+        bits.append(f"<i>{html.escape(g['pos'])}</i>")
+    bits.append(html.escape(g.get("zh", "")))
+    line = "　".join(b for b in bits if b)
+    if g.get("note"):
+        line += f"\n　　{html.escape(g['note'])}"
+    return line
+
+
+def vocab_reply(recorded, glossary):
+    """標完生字當下回的訊息。查得到的直接給意思，查不到的老實說。"""
+    known = [w for w, _ in recorded if gloss_lookup(w, glossary)[1]]
+    unknown = [w for w, _ in recorded if not gloss_lookup(w, glossary)[1]]
+    again = [w for w, first in recorded if not first]
+    lines = [f"📒 記下 {len(recorded)} 個生字。"]
+    for w in known:
+        lines.append("\n" + gloss_line(w, glossary))
+    if unknown:
+        lines.append("\n還沒寫說明的：<b>" + "、".join(html.escape(w) for w in unknown) +
+                     "</b>\n我下次補題時會一起處理。")
+    if again:
+        lines.append(f"\n（<b>{'、'.join(html.escape(w) for w in again)}</b> 你之前標過了，"
+                     f"會優先拿來出題）")
+    lines.append("\n打「單字」看整本，「刪單字 xxx」移掉記錯的。")
+    return "\n".join(lines)
+
+
+def drop_vocab(state, text):
+    """「刪單字 patience cooperation」把記錯或已經會了的拿掉。"""
+    vocab = state.get("vocab", {})
+    words = extract_words(text)
+    if not words:
+        send("要刪哪個字？例如打「刪單字 patience」。")
+        return
+    gone = [w for w in words if vocab.pop(w, None) is not None]
+    miss = [w for w in words if w not in gone]
+    bits = []
+    if gone:
+        bits.append("已移除：<b>" + "、".join(html.escape(w) for w in gone) + "</b>")
+    if miss:
+        bits.append("生字本裡沒有：" + "、".join(html.escape(w) for w in miss))
+    send("\n".join(bits))
+
+
+def vocab_text(state, bank, glossary):
+    """打「單字」時回的生字本。"""
+    vocab = state.get("vocab", {})
+    if not vocab:
+        return ("📒 生字本是空的。\n\n看到不認得的字，<b>左滑回覆那則題目、"
+                "把字打上去</b>就會記起來（一次可以打好幾個，用空格隔開）。")
+    # 標過很多次的、還沒出過題的排前面
+    items = sorted(vocab.items(),
+                   key=lambda kv: (len(kv[1].get("done", [])), -kv[1].get("count", 1), kv[0]))
+    waiting = [w for w, v in items if not v.get("done")]
+    lines = [f"📒 <b>生字本</b>　共 {len(vocab)} 個",
+             f"已經出過題的 {len(vocab) - len(waiting)} 個、等著出題的 {len(waiting)} 個"]
+    for w, v in items:
+        done = v.get("done", [])
+        mark = f"　<i>已出過 {len(done)} 題</i>" if done else ""
+        star = "⭐" if v.get("count", 1) > 1 else "・"
+        lines.append(f"\n{star} " + (gloss_line(w, glossary) or f"<b>{html.escape(w)}</b>"
+                                      + "　<i>（說明待補）</i>") + mark)
+        ctx = v.get("context", "")
+        if ctx:
+            lines.append(f"　　<i>{html.escape(ctx[:90])}{'…' if len(ctx) > 90 else ''}</i>")
+    lines.append("\n⭐ = 標過不只一次。這些字我會寫成新的 Part 5 題目，"
+                 "讓它們在句子裡回來，不是背單字卡。")
+    lines.append("已經會了就打「刪單字 xxx」。")
+    return "\n".join(lines)
+
+
+def answer_by_reply(state, bank, passages, glossary, msg):
+    """回覆題目或文章那則訊息時做什麼。
+
+    回「一個字母」＝作答；回「英文單字」＝記生字。兩者是分開的兩則訊息，
+    同一題先回 C 再回單字（或顛倒）都可以，標幾次都行。
 
     按鈕事件會被 Telegram 丟掉（按完超過一兩分鐘才收件就收不到了），
     文字訊息不會：它會在伺服器上留 24 小時。所以左滑回覆打一個字母，
     是目前唯一保證不漏的作答方式。
     """
     target = str(msg["reply_to_message"]["message_id"])
+    raw = (msg.get("text") or "").strip()
+    words = extract_words(raw)
     qid = state.get("msgs", {}).get(target)
+    pid = state.get("pmsgs", {}).get(target)
+
+    # 回覆的是 Part 6／7 的文章：文章沒有選項，一律當成標生字
+    if qid is None and pid is not None:
+        if pid not in passages:
+            return False
+        if not words:
+            send("這是文章那一則，沒有選項可以選。\n"
+                 "要標生字就把英文字打上來（可以一次多個，用空格或逗號隔開）；"
+                 "要作答請回覆下面的題目。")
+            return True
+        recorded = record_vocab(state, words, pid,
+                                lambda w: passage_context(passages[pid], w))
+        print(f"  {pid} 文章標生字 {[w for w, _ in recorded]}")
+        send(vocab_reply(recorded, glossary))
+        return True
+
     if not qid or qid not in bank:
         return False
     q = bank[qid]
-    choice = re.sub(r"[^A-Za-z]", "", msg.get("text") or "").upper()
+    if words:
+        ctx = question_context(q, passages)
+        recorded = record_vocab(state, words, qid, lambda w: ctx)
+        print(f"  {qid} 標生字 {[w for w, _ in recorded]}")
+        send(vocab_reply(recorded, glossary))
+        return True
+    choice = re.sub(r"[^A-Za-z]", "", raw).upper()
     if choice not in q["options"]:
-        send(f"「{html.escape((msg.get('text') or '')[:20])}」不是這題的選項，"
-             f"這題可以回 {'／'.join(sorted(q['options']))}。")
+        send(f"「{html.escape(raw[:20])}」不是這題的選項，"
+             f"這題可以回 {'／'.join(sorted(q['options']))}；"
+             f"想記生字的話把英文單字打上來就好。")
         return True
     # 第一輪的題目，sent 裡記的就是那則訊息；對不上代表是複習／補答發的那一則
     review = str(state.get("sent", {}).get(qid, {}).get("msg")) != target
@@ -444,7 +682,7 @@ def answer_by_reply(state, bank, msg):
     return True
 
 
-def handle(state, updates, bank, req):
+def handle(state, updates, bank, passages, glossary, req):
     """處理一批更新。聊天室裡打的指令記到 req 裡，由 main 決定怎麼回應。"""
     for u in updates:
         state["tg_offset"] = u["update_id"] + 1
@@ -453,7 +691,8 @@ def handle(state, updates, bank, req):
             text = (msg.get("text") or "").strip()
             if str(msg.get("chat", {}).get("id")) != os.environ[CHAT_ENV]:
                 continue
-            if msg.get("reply_to_message") and answer_by_reply(state, bank, msg):
+            if msg.get("reply_to_message") and \
+                    answer_by_reply(state, bank, passages, glossary, msg):
                 continue
             # 用前綴比對：中文輸入法常打出全形空白，也有人直接寫「補答12/15」
             word = next((w for w in CATCHUP_WORDS if text.lower().startswith(w)), None)
@@ -467,6 +706,14 @@ def handle(state, updates, bank, req):
             elif text.lower() in WRONG_WORDS:
                 req["wrong"] = True
                 print(f"  收到「{text}」→ 列出錯題本")
+            elif text.lower() in VOCAB_WORDS:
+                req["vocab"] = True
+                print(f"  收到「{text}」→ 列出生字本")
+            else:
+                drop = next((w for w in DROP_WORDS if text.lower().startswith(w)), None)
+                if drop:
+                    req["drop"] = text[len(drop):].strip()
+                    print(f"  收到「{text}」→ 刪生字")
             continue
         cb = u.get("callback_query")
         if not cb:
@@ -517,7 +764,7 @@ def send_questions(state, qs, passages, today, review=False, tag=None, count_try
         if pid and pid not in shown:
             shown.add(pid)
             if pid in passages:
-                send(passage_text(passages[pid]))
+                remember_passage(state, send(passage_text(passages[pid])), pid)
             else:
                 print(f"  ⚠️ {q['id']} 找不到文章 {pid}")
         keyboard = [[{"text": k, "callback_data": f"{'r' if review else 'a'}:{q['id']}:{k}"}
@@ -624,6 +871,10 @@ def status_text(state, bank, today, cfg):
         lines.append("\n打「補答」重發昨天以前的，或「補答 12/26」指定某一天。")
     else:
         lines.append("\n✅ 發出去的題目全部都作答過了。")
+    vocab = state.get("vocab", {})
+    if vocab:
+        waiting = sum(1 for v in vocab.values() if not v.get("done"))
+        lines.append(f"\n📒 生字本 {len(vocab)} 個字（{waiting} 個還沒出過題）　→ 打「單字」看")
     nxt = state.get("last_sent_date")
     if nxt:
         d = datetime.date.fromisoformat(nxt) + datetime.timedelta(days=round_days(cfg, today))
@@ -767,6 +1018,13 @@ def send_round(state, bank, passages, today, cfg):
     send_questions(state, new, passages, today)
     send_questions(state, review, passages, today, review=True)
 
+    waiting = [w for w, v in state.get("vocab", {}).items() if not v.get("done")]
+    if len(waiting) >= 5:
+        send(f"📒 生字本累積了 {len(waiting)} 個還沒出過題的字"
+             f"（{'、'.join(html.escape(w) for w in waiting[:6])}"
+             f"{'…' if len(waiting) > 6 else ''}）。\n"
+             f"下次補題我會把它們寫成 Part 5 的句子，在句子裡複習比背單字卡有用。")
+
     # 題庫見底前先喊，不要等到發不出來那天才說
     rounds_left = left // max(n_new, 1)
     if rounds_left < LOW_STOCK:
@@ -790,18 +1048,24 @@ def main():
     cfg = load_json(CONFIG_FILE, {})
     bank = {q["id"]: q for q in load_json(QUESTIONS_FILE, [])}
     passages = {p["id"]: p for p in load_json(PASSAGES_FILE, [])}
+    glossary = load_json(GLOSSARY_FILE, {})
 
     try:
         if "--probe" in sys.argv:
             probe(state)
             return
         seed_msgs(state)
-        req = collect(state, bank)
+        req = collect(state, bank, passages, glossary)
         if req["status"]:
             send(status_text(state, bank, today, cfg))
         if req["wrong"]:
             send(wrong_text(state, bank))
-        if not req["status"] and not req["wrong"] and req["new"]:
+        if req["vocab"]:
+            send(vocab_text(state, bank, glossary))
+        if req["drop"] is not None:
+            drop_vocab(state, req["drop"])
+        asked = req["status"] or req["wrong"] or req["vocab"] or req["drop"] is not None
+        if not asked and req["new"]:
             # 剛按完東西的那一輪才回報；打過「進度」就不要再重複一次
             note = progress_note(state, bank, today)
             if note:
@@ -813,7 +1077,7 @@ def main():
         if want is not None:
             send_catchup(state, bank, passages, today, want)
             return
-        if req["status"] or req["wrong"] or "--collect" in sys.argv:
+        if asked or "--collect" in sys.argv:
             return
         if "--force" not in sys.argv:
             if not due_today(state, cfg, today):

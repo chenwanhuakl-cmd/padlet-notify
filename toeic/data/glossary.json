@@ -1,0 +1,1568 @@
+{
+ "ability": {
+  "pos": "n.",
+  "zh": "能力"
+ },
+ "account": {
+  "note": "key account 重要客戶；多益常考「客戶」這個意思",
+  "pos": "n.",
+  "zh": "帳戶；客戶（公司往來的大客戶）"
+ },
+ "accounting": {
+  "pos": "n.",
+  "zh": "會計（部門）"
+ },
+ "activate": {
+  "note": "shut-off fails to activate 自動斷電沒啟動",
+  "pos": "v.",
+  "zh": "啟動、啟用"
+ },
+ "additional": {
+  "note": "at no additional charge 不另收費",
+  "pos": "adj.",
+  "zh": "額外的"
+ },
+ "address": {
+  "note": "address the issue 處理這個問題——多益考「處理」多過「地址」",
+  "pos": "v./n.",
+  "zh": "處理、因應；地址；演說"
+ },
+ "adjust": {
+  "note": "adjust the schedule 調整排程",
+  "pos": "v.",
+  "zh": "調整"
+ },
+ "advantage": {
+  "note": "German is an advantage 會德文是加分",
+  "pos": "n.",
+  "zh": "優勢、好處"
+ },
+ "advertising": {
+  "note": "advertising rates 廣告費率",
+  "pos": "n.",
+  "zh": "廣告（業務）"
+ },
+ "advise": {
+  "note": "please be advised that... 謹此通知（公告的固定開頭）",
+  "pos": "v.",
+  "zh": "告知、建議"
+ },
+ "agenda": {
+  "note": "on the agenda 列入議程",
+  "pos": "n.",
+  "zh": "議程"
+ },
+ "amount": {
+  "note": "amount to 總計達",
+  "pos": "n./v.",
+  "zh": "金額、數量；總計"
+ },
+ "analyst": {
+  "pos": "n.",
+  "zh": "分析師"
+ },
+ "annual": {
+  "note": "annual report 年報",
+  "pos": "adj.",
+  "zh": "年度的、一年一次的"
+ },
+ "apologise": {
+  "note": "英式拼法，美式 apologize",
+  "pos": "v.",
+  "zh": "道歉"
+ },
+ "appliance": {
+  "note": "electric appliance 電器",
+  "pos": "n.",
+  "zh": "家電、器具"
+ },
+ "applicant": {
+  "note": "application 申請（書）",
+  "pos": "n.",
+  "zh": "申請人、求職者"
+ },
+ "application": {
+  "note": "close applications 停止收件",
+  "pos": "n.",
+  "zh": "申請（書）；應用程式"
+ },
+ "appreciate": {
+  "note": "we appreciate your patience／cooperation 商用書信固定結尾",
+  "pos": "v.",
+  "zh": "感謝；欣賞"
+ },
+ "approval": {
+  "note": "subject to approval 須經核准",
+  "pos": "n.",
+  "zh": "核准、批准"
+ },
+ "approximately": {
+  "note": "＝about，多益書面用 approximately",
+  "pos": "adv.",
+  "zh": "大約"
+ },
+ "arrange": {
+  "note": "arrange free collection 安排免費收件",
+  "pos": "v.",
+  "zh": "安排"
+ },
+ "arrive": {
+  "note": "arrival 抵達",
+  "pos": "v.",
+  "zh": "抵達、送達"
+ },
+ "assistant": {
+  "pos": "n.",
+  "zh": "助理"
+ },
+ "attendance": {
+  "note": "attendance is mandatory 必須出席",
+  "pos": "n.",
+  "zh": "出席（率）"
+ },
+ "attendee": {
+  "pos": "n.",
+  "zh": "出席者、與會者"
+ },
+ "audit": {
+  "note": "auditor 稽核人員",
+  "pos": "n./v.",
+  "zh": "稽核"
+ },
+ "auditor": {
+  "pos": "n.",
+  "zh": "稽核人員、查帳員"
+ },
+ "automatic": {
+  "note": "automatic shut-off 自動斷電",
+  "pos": "adj.",
+  "zh": "自動的"
+ },
+ "available": {
+  "note": "temporarily unavailable 暫時無法使用",
+  "pos": "adj.",
+  "zh": "可用的、有空的"
+ },
+ "back order": {
+  "note": "on back order 缺貨中，之後補出",
+  "pos": "phr.",
+  "zh": "缺貨待補（的訂單）"
+ },
+ "badge": {
+  "note": "identification badge 識別證",
+  "pos": "n.",
+  "zh": "識別證"
+ },
+ "basis": {
+  "note": "on a regular/daily basis 定期／每天",
+  "pos": "n.",
+  "zh": "基礎、基準"
+ },
+ "batch": {
+  "note": "batch code 批號",
+  "pos": "n.",
+  "zh": "批（次）"
+ },
+ "board": {
+  "note": "the board approved 董事會通過",
+  "pos": "n.",
+  "zh": "董事會；板子"
+ },
+ "branch": {
+  "note": "branch manager 分店經理",
+  "pos": "n.",
+  "zh": "分公司、分行；樹枝"
+ },
+ "budget": {
+  "note": "within budget 在預算內；over budget 超支",
+  "pos": "n./v.",
+  "zh": "預算；編列預算"
+ },
+ "cafeteria": {
+  "pos": "n.",
+  "zh": "（員工）餐廳、自助餐廳"
+ },
+ "campaign": {
+  "note": "launch a campaign 推出活動",
+  "pos": "n.",
+  "zh": "（宣傳／廣告）活動；競選"
+ },
+ "candidate": {
+  "pos": "n.",
+  "zh": "應徵者、候選人"
+ },
+ "carpool": {
+  "pos": "v./n.",
+  "zh": "共乘"
+ },
+ "carry": {
+  "note": "units carry a batch code 機器上印有批號",
+  "pos": "v.",
+  "zh": "帶有、印有；搬運"
+ },
+ "cartridge": {
+  "note": "toner cartridge 碳粉匣",
+  "pos": "n.",
+  "zh": "（碳粉／墨水）匣"
+ },
+ "centre": {
+  "note": "英式拼法，美式 center。多益兩種都會出現",
+  "pos": "n.",
+  "zh": "中心"
+ },
+ "chain": {
+  "note": "supply chain 供應鏈",
+  "pos": "n.",
+  "zh": "鏈、連鎖"
+ },
+ "circulation": {
+  "note": "circulation manager 發行經理",
+  "pos": "n.",
+  "zh": "發行（量）；流通"
+ },
+ "claim": {
+  "note": "claims cannot be processed 申訴無法受理",
+  "pos": "n./v.",
+  "zh": "申訴、索賠；主張"
+ },
+ "client": {
+  "note": "customer 多指買東西的顧客",
+  "pos": "n.",
+  "zh": "客戶（服務業）"
+ },
+ "collection": {
+  "note": "free collection 免費到府收件",
+  "pos": "n.",
+  "zh": "收件、收取；收藏"
+ },
+ "colour": {
+  "note": "英式拼法，美式 color；centre／centre 同理",
+  "pos": "n.",
+  "zh": "顏色"
+ },
+ "committee": {
+  "pos": "n.",
+  "zh": "委員會"
+ },
+ "communicate": {
+  "note": "communication 溝通",
+  "pos": "v.",
+  "zh": "溝通、聯繫"
+ },
+ "complete": {
+  "note": "completion 完成",
+  "pos": "v./adj.",
+  "zh": "完成；完整的"
+ },
+ "concern": {
+  "note": "be concerned about 在意；concerning 令人憂心的",
+  "pos": "n./v.",
+  "zh": "擔憂、關切；使擔心"
+ },
+ "concerned": {
+  "note": "be concerned about 在意；concerning 是「令人憂心的」，修飾事不修飾人",
+  "pos": "adj.",
+  "zh": "擔心的、在意的"
+ },
+ "concernedly": {
+  "note": "幾乎不用，干擾項",
+  "pos": "adv.",
+  "zh": "憂心地"
+ },
+ "concerning": {
+  "note": "⚠️ 修飾「事」不修飾「人」。人要用 concerned",
+  "pos": "prep./adj.",
+  "zh": "關於；令人憂心的"
+ },
+ "conference": {
+  "note": "conference centre 會議中心",
+  "pos": "n.",
+  "zh": "會議、大會"
+ },
+ "confirm": {
+  "note": "confirmation 確認（信）",
+  "pos": "v.",
+  "zh": "確認"
+ },
+ "confirmation": {
+  "pos": "n.",
+  "zh": "確認（通知）"
+ },
+ "considerably": {
+  "note": "專門用來修飾比較級：considerably lower",
+  "pos": "adv.",
+  "zh": "相當地、大幅地"
+ },
+ "consumer": {
+  "pos": "n.",
+  "zh": "消費者"
+ },
+ "contact": {
+  "note": "point of contact 窗口",
+  "pos": "v./n.",
+  "zh": "聯繫；聯絡人"
+ },
+ "continuously": {
+  "note": "continued 是形容詞：your continued support",
+  "pos": "adv.",
+  "zh": "持續不斷地"
+ },
+ "contract": {
+  "note": "sign a contract 簽約",
+  "pos": "n./v.",
+  "zh": "合約；簽約"
+ },
+ "contractor": {
+  "note": "cleaning contractor 清潔承包商",
+  "pos": "n.",
+  "zh": "承包商"
+ },
+ "conveniently": {
+  "note": "conveniently located 位置便利",
+  "pos": "adv.",
+  "zh": "便利地"
+ },
+ "conveyor": {
+  "note": "conveyor belt 輸送帶",
+  "pos": "n.",
+  "zh": "輸送裝置"
+ },
+ "cooperate": {
+  "pos": "v.",
+  "zh": "合作、配合"
+ },
+ "cooperation": {
+  "note": "thank you for your cooperation 感謝配合（公告固定結尾）",
+  "pos": "n.",
+  "zh": "合作、配合"
+ },
+ "cooperative": {
+  "pos": "adj.",
+  "zh": "合作的、配合的"
+ },
+ "cooperatively": {
+  "note": "罕用",
+  "pos": "adv.",
+  "zh": "合作地"
+ },
+ "coordinator": {
+  "pos": "n.",
+  "zh": "協調員、專員"
+ },
+ "corridor": {
+  "pos": "n.",
+  "zh": "走廊"
+ },
+ "customer": {
+  "pos": "n.",
+  "zh": "顧客"
+ },
+ "customs": {
+  "note": "永遠加 s；customs documentation 報關文件",
+  "pos": "n.",
+  "zh": "海關"
+ },
+ "damage": {
+  "note": "arrive damaged 送達時已損壞",
+  "pos": "n./v.",
+  "zh": "損壞"
+ },
+ "deadline": {
+  "note": "meet the deadline 趕上期限；extend the deadline 延期",
+  "pos": "n.",
+  "zh": "截止期限"
+ },
+ "degree": {
+  "note": "a university degree 大學學位",
+  "pos": "n.",
+  "zh": "學位；程度"
+ },
+ "deliver": {
+  "note": "delivery 遞送；delivery note 出貨單",
+  "pos": "v.",
+  "zh": "遞送、交付"
+ },
+ "delivery": {
+  "note": "delivery note 出貨單；delivery date 送達日",
+  "pos": "n.",
+  "zh": "遞送、交貨"
+ },
+ "department": {
+  "note": "department head 部門主管",
+  "pos": "n.",
+  "zh": "部門"
+ },
+ "describe": {
+  "note": "description 說明",
+  "pos": "v.",
+  "zh": "描述、說明"
+ },
+ "despite": {
+  "note": "後面只能接名詞；接句子要用 although",
+  "pos": "prep.",
+  "zh": "儘管"
+ },
+ "determine": {
+  "note": "the purpose is to determine 目的是要了解",
+  "pos": "v.",
+  "zh": "判定、確定"
+ },
+ "dietary": {
+  "note": "dietary requirements 飲食需求（素食、過敏）",
+  "pos": "adj.",
+  "zh": "飲食的"
+ },
+ "director": {
+  "note": "regional director 區域總監",
+  "pos": "n.",
+  "zh": "總監、董事"
+ },
+ "discretion": {
+  "note": "at your discretion 由你自行決定",
+  "pos": "n.",
+  "zh": "自行斟酌、裁量權"
+ },
+ "dispatch": {
+  "note": "dispatch date 出貨日（≠送達日，多益愛考這個差別）",
+  "pos": "v./n.",
+  "zh": "發送、派送"
+ },
+ "disruption": {
+  "note": "supply chain disruption 供應鏈中斷",
+  "pos": "n.",
+  "zh": "中斷、擾亂"
+ },
+ "distance": {
+  "note": "within walking distance 步行可達",
+  "pos": "n.",
+  "zh": "距離"
+ },
+ "distinction": {
+  "pos": "n.",
+  "zh": "區別、差異"
+ },
+ "distribute": {
+  "note": "distribution 配送；distributor 經銷商",
+  "pos": "v.",
+  "zh": "配送、分發"
+ },
+ "distribution": {
+  "note": "distribution center 配送中心",
+  "pos": "n.",
+  "zh": "配送、分發"
+ },
+ "distributor": {
+  "pos": "n.",
+  "zh": "經銷商"
+ },
+ "documentation": {
+  "note": "不可數",
+  "pos": "n.",
+  "zh": "文件（總稱）"
+ },
+ "duration": {
+  "note": "for the duration of 在……期間",
+  "pos": "n.",
+  "zh": "期間、持續時間"
+ },
+ "electric": {
+  "note": "electric kettle 電熱水壺",
+  "pos": "adj.",
+  "zh": "電動的"
+ },
+ "eligible": {
+  "note": "be eligible for 有……的資格",
+  "pos": "adj.",
+  "zh": "符合資格的"
+ },
+ "employee": {
+  "note": "employer 雇主，兩個字常考互換",
+  "pos": "n.",
+  "zh": "員工"
+ },
+ "entertainment": {
+  "note": "travel and entertainment expenses 差旅交際費",
+  "pos": "n.",
+  "zh": "招待、娛樂"
+ },
+ "entrance": {
+  "pos": "n.",
+  "zh": "入口"
+ },
+ "environmental": {
+  "pos": "adj.",
+  "zh": "環境的"
+ },
+ "equivalent": {
+  "note": "equivalent practical experience 同等的實務經驗",
+  "pos": "adj./n.",
+  "zh": "相等的；對等物"
+ },
+ "evaluation": {
+  "note": "performance evaluation 績效考核",
+  "pos": "n.",
+  "zh": "評估、考核"
+ },
+ "exceed": {
+  "note": "exceed the budget 超出預算",
+  "pos": "v.",
+  "zh": "超過、超出"
+ },
+ "exhibition": {
+  "note": "exhibition center 展覽中心",
+  "pos": "n.",
+  "zh": "展覽"
+ },
+ "expense": {
+  "note": "travel expenses 差旅費；expense report 費用報銷單",
+  "pos": "n.",
+  "zh": "費用、開銷"
+ },
+ "experience": {
+  "pos": "n.",
+  "zh": "經驗、資歷"
+ },
+ "expire": {
+  "note": "your subscription expires 您的訂閱將到期",
+  "pos": "v.",
+  "zh": "到期、失效"
+ },
+ "explanation": {
+  "pos": "n.",
+  "zh": "說明、解釋"
+ },
+ "extend": {
+  "note": "extend the deadline 延長期限；extension 延長／分機",
+  "pos": "v.",
+  "zh": "延長、擴展"
+ },
+ "extension": {
+  "note": "telephone extension 電話分機——多益兩個意思都考",
+  "pos": "n.",
+  "zh": "分機；延長"
+ },
+ "facility": {
+  "note": "facilities 設施（部門）",
+  "pos": "n.",
+  "zh": "設施、場館"
+ },
+ "factory": {
+  "note": "factory personnel 廠區人員",
+  "pos": "n.",
+  "zh": "工廠"
+ },
+ "familiarity": {
+  "note": "familiarity with 熟悉某事物",
+  "pos": "n.",
+  "zh": "熟悉（程度）"
+ },
+ "figures": {
+  "note": "sales figures 銷售數字",
+  "pos": "n.",
+  "zh": "數字、數據"
+ },
+ "file": {
+  "note": "file an expense report 提交報銷單",
+  "pos": "v.",
+  "zh": "提交（正式文件）"
+ },
+ "finance": {
+  "note": "financial 財務的",
+  "pos": "n.",
+  "zh": "財務、資金"
+ },
+ "financial": {
+  "note": "financial report 財務報告",
+  "pos": "adj.",
+  "zh": "財務的"
+ },
+ "flexible": {
+  "note": "flexible hours 彈性工時",
+  "pos": "adj.",
+  "zh": "彈性的"
+ },
+ "fluency": {
+  "note": "fluency in Dutch 荷蘭語流利",
+  "pos": "n.",
+  "zh": "流利（程度）"
+ },
+ "forecast": {
+  "note": "exceed the forecast 超出預測",
+  "pos": "n./v.",
+  "zh": "預測"
+ },
+ "forward": {
+  "note": "forward this memo 把這份備忘錄轉給",
+  "pos": "v.",
+  "zh": "轉寄、轉交"
+ },
+ "forwarding": {
+  "note": "freight forwarding 貨運承攬業",
+  "pos": "n.",
+  "zh": "貨運承攬"
+ },
+ "found": {
+  "note": "founded in 1998 創立於 1998（≠ find 的過去式）",
+  "pos": "v.",
+  "zh": "創立"
+ },
+ "freight": {
+  "pos": "n.",
+  "zh": "貨運、貨物"
+ },
+ "frequent": {
+  "note": "frequent travel 經常出差",
+  "pos": "adj.",
+  "zh": "頻繁的"
+ },
+ "garage": {
+  "note": "parking garage 停車場",
+  "pos": "n.",
+  "zh": "停車場、車庫"
+ },
+ "growth": {
+  "pos": "n.",
+  "zh": "成長"
+ },
+ "guarantee": {
+  "pos": "v./n.",
+  "zh": "保證"
+ },
+ "hesitant": {
+  "note": "hesitation 名詞、hesitate 動詞",
+  "pos": "adj.",
+  "zh": "猶豫的"
+ },
+ "hesitate": {
+  "note": "don't hesitate to contact us 歡迎隨時聯絡（書信常用）",
+  "pos": "v.",
+  "zh": "猶豫"
+ },
+ "hesitation": {
+  "note": "without hesitation 毫不猶豫；hesitate 動詞、hesitant 形容詞",
+  "pos": "n.",
+  "zh": "猶豫"
+ },
+ "identification": {
+  "note": "identification badge 識別證；簡稱 ID",
+  "pos": "n.",
+  "zh": "身分識別"
+ },
+ "impact": {
+  "note": "environmental impact 對環境的影響",
+  "pos": "n./v.",
+  "zh": "影響、衝擊"
+ },
+ "inbound": {
+  "note": "outbound 出貨的、出境的",
+  "pos": "adj.",
+  "zh": "進貨的、入境的"
+ },
+ "inconvenience": {
+  "note": "we apologise for any inconvenience 造成不便敬請見諒",
+  "pos": "n.",
+  "zh": "不便"
+ },
+ "increasingly": {
+  "pos": "adv.",
+  "zh": "越來越"
+ },
+ "indicate": {
+  "note": "research indicates that... 研究顯示",
+  "pos": "v.",
+  "zh": "顯示、指出"
+ },
+ "individually": {
+  "note": "respond individually 個別回覆",
+  "pos": "adv.",
+  "zh": "個別地"
+ },
+ "industrial": {
+  "note": "industry 名詞",
+  "pos": "adj.",
+  "zh": "工業的、產業的"
+ },
+ "industry": {
+  "note": "industrial 工業的；industry analysts 產業分析師",
+  "pos": "n.",
+  "zh": "產業、業界"
+ },
+ "information": {
+  "note": "不可數，沒有 informations",
+  "pos": "n.",
+  "zh": "資訊"
+ },
+ "injury": {
+  "note": "no reports of injury 沒有受傷通報",
+  "pos": "n.",
+  "zh": "受傷"
+ },
+ "interview": {
+  "note": "video interview 視訊面試",
+  "pos": "n./v.",
+  "zh": "面試、訪談"
+ },
+ "introduce": {
+  "note": "the system was introduced 系統導入",
+  "pos": "v.",
+  "zh": "導入、引進；介紹"
+ },
+ "invite": {
+  "note": "be invited to 受邀",
+  "pos": "v.",
+  "zh": "邀請"
+ },
+ "invoice": {
+  "note": "issue an invoice 開立請款單",
+  "pos": "n./v.",
+  "zh": "發票、請款單；開立發票"
+ },
+ "involve": {
+  "note": "the position involves... 這個職位要做……",
+  "pos": "v.",
+  "zh": "涉及、牽涉"
+ },
+ "issue": {
+  "note": "issue an invoice 開立請款單；the October issue 十月號",
+  "pos": "v./n.",
+  "zh": "核發、發行；議題、期數"
+ },
+ "kettle": {
+  "pos": "n.",
+  "zh": "（電）熱水壺"
+ },
+ "knowledge": {
+  "note": "不可數；knowledge of 對……的了解",
+  "pos": "n.",
+  "zh": "知識、了解"
+ },
+ "laboratory": {
+  "note": "口語縮寫 lab",
+  "pos": "n.",
+  "zh": "實驗室"
+ },
+ "launch": {
+  "note": "product launch 產品發表會",
+  "pos": "v./n.",
+  "zh": "推出、發表；發射"
+ },
+ "level": {
+  "note": "Level B2 地下二樓",
+  "pos": "n.",
+  "zh": "（停車場的）層；水準"
+ },
+ "limited": {
+  "note": "parking is limited 車位有限",
+  "pos": "adj.",
+  "zh": "有限的"
+ },
+ "loading": {
+  "note": "loading dock 卸貨區",
+  "pos": "n.",
+  "zh": "裝卸"
+ },
+ "locate": {
+  "note": "be located in／at 位於",
+  "pos": "v.",
+  "zh": "位於、找出"
+ },
+ "location": {
+  "pos": "n.",
+  "zh": "地點、位置"
+ },
+ "logistics": {
+  "note": "永遠加 s",
+  "pos": "n.",
+  "zh": "物流"
+ },
+ "lowly": {
+  "note": "⚠️ 不是 low 的副詞！low 的副詞還是 low",
+  "pos": "adj./adv.",
+  "zh": "卑微的、地位低的"
+ },
+ "loyalty": {
+  "note": "loyalty rate 老客戶優惠價",
+  "pos": "n.",
+  "zh": "忠誠"
+ },
+ "magazine": {
+  "pos": "n.",
+  "zh": "雜誌"
+ },
+ "mailing": {
+  "note": "mailing label 郵寄標籤",
+  "pos": "n.",
+  "zh": "郵寄"
+ },
+ "maintenance": {
+  "note": "under maintenance 維修中",
+  "pos": "n.",
+  "zh": "維修、保養"
+ },
+ "management": {
+  "note": "management team 管理團隊",
+  "pos": "n.",
+  "zh": "管理（階層）"
+ },
+ "mandatory": {
+  "note": "↔ voluntary 自願的",
+  "pos": "adj.",
+  "zh": "強制的、必須的"
+ },
+ "manufacture": {
+  "note": "manufactured between January and April 一到四月間製造",
+  "pos": "v./n.",
+  "zh": "製造"
+ },
+ "marker": {
+  "note": "whiteboard markers 白板筆",
+  "pos": "n.",
+  "zh": "麥克筆"
+ },
+ "medical": {
+  "note": "medical leave 病假",
+  "pos": "adj.",
+  "zh": "醫療的"
+ },
+ "memorandum": {
+  "note": "簡稱 memo",
+  "pos": "n.",
+  "zh": "備忘錄、公告"
+ },
+ "merger": {
+  "pos": "n.",
+  "zh": "併購、合併"
+ },
+ "mileage": {
+  "note": "mileage claim 里程費用申報",
+  "pos": "n.",
+  "zh": "里程（數）"
+ },
+ "motorway": {
+  "note": "英式用法，美式是 highway／freeway",
+  "pos": "n.",
+  "zh": "高速公路"
+ },
+ "necessary": {
+  "note": "if necessary 如有必要",
+  "pos": "adj.",
+  "zh": "必要的"
+ },
+ "notice": {
+  "note": "give notice 通知",
+  "pos": "n./v.",
+  "zh": "公告、通知；注意到"
+ },
+ "notify": {
+  "note": "notify someone of something",
+  "pos": "v.",
+  "zh": "通知"
+ },
+ "opening": {
+  "note": "job openings 職缺",
+  "pos": "n.",
+  "zh": "職缺；開幕"
+ },
+ "operate": {
+  "note": "operations 營運（部門）",
+  "pos": "v.",
+  "zh": "營運、operate；操作"
+ },
+ "operations": {
+  "note": "operations manager 營運經理",
+  "pos": "n.",
+  "zh": "營運（部門）"
+ },
+ "organiser": {
+  "note": "desk organiser 桌面收納架（英式拼法；美式 organizer）",
+  "pos": "n.",
+  "zh": "收納用具；主辦者"
+ },
+ "original": {
+  "note": "the original venue 原本的場地",
+  "pos": "adj./n.",
+  "zh": "原本的；原件"
+ },
+ "outdoor": {
+  "pos": "adj.",
+  "zh": "戶外的"
+ },
+ "outstanding": {
+  "note": "outstanding items 未交付／未付款項目——多益考「未結清」多過「傑出」",
+  "pos": "adj.",
+  "zh": "未結清的、未處理的；傑出的"
+ },
+ "overflow": {
+  "note": "overflow lot 臨時／備用停車場",
+  "pos": "n./adj.",
+  "zh": "溢出；備用的"
+ },
+ "overtime": {
+  "note": "overtime hours 加班時數",
+  "pos": "n.",
+  "zh": "加班（費）"
+ },
+ "overwhelmingly": {
+  "note": "overwhelmingly positive 壓倒性正面",
+  "pos": "adv.",
+  "zh": "壓倒性地"
+ },
+ "packaging": {
+  "pos": "n.",
+  "zh": "包裝"
+ },
+ "patience": {
+  "note": "不可數；patient 當名詞是「病人」，這組是多益陷阱",
+  "pos": "n.",
+  "zh": "耐心"
+ },
+ "patient": {
+  "note": "⚠️ 當名詞是「病人」。appreciate your patient 是錯的，要用 patience（耐心）",
+  "pos": "n./adj.",
+  "zh": "病人；有耐心的"
+ },
+ "patiently": {
+  "pos": "adv.",
+  "zh": "有耐心地"
+ },
+ "payroll": {
+  "pos": "n.",
+  "zh": "薪資（部門）、薪資名冊"
+ },
+ "percent": {
+  "note": "by twelve percent 增加／減少 12%",
+  "pos": "n.",
+  "zh": "百分比"
+ },
+ "performance": {
+  "note": "delivery performance 配送績效",
+  "pos": "n.",
+  "zh": "績效、表現"
+ },
+ "permit": {
+  "note": "parking permit 停車證；名詞重音在前、動詞在後",
+  "pos": "n./v.",
+  "zh": "許可證；允許"
+ },
+ "personnel": {
+  "note": "不可數，當「人員」時動詞用複數",
+  "pos": "n.",
+  "zh": "（全體）人員、人事"
+ },
+ "platform": {
+  "pos": "n.",
+  "zh": "平台（系統）"
+ },
+ "policy": {
+  "pos": "n.",
+  "zh": "政策、保單"
+ },
+ "position": {
+  "pos": "n.",
+  "zh": "職缺、職位；位置"
+ },
+ "practical": {
+  "note": "practical experience 實務經驗",
+  "pos": "adj.",
+  "zh": "實務的、實際的"
+ },
+ "preferred": {
+  "note": "徵才廣告寫 preferred＝加分，不是必備",
+  "pos": "adj.",
+  "zh": "較受青睞的、優先的"
+ },
+ "preliminary": {
+  "pos": "adj.",
+  "zh": "初步的、預備的"
+ },
+ "premises": {
+  "note": "on the premises 在館內",
+  "pos": "n.",
+  "zh": "（公司）場所、館內"
+ },
+ "prepare": {
+  "note": "prepare documentation 製作文件",
+  "pos": "v.",
+  "zh": "準備、編製"
+ },
+ "presentation": {
+  "pos": "n.",
+  "zh": "簡報"
+ },
+ "procedure": {
+  "note": "testing procedures 檢測程序",
+  "pos": "n.",
+  "zh": "程序、作業流程"
+ },
+ "proceed": {
+  "note": "proceed as scheduled 照原定時間進行",
+  "pos": "v.",
+  "zh": "進行、繼續"
+ },
+ "process": {
+  "note": "the process takes two minutes 流程只要兩分鐘",
+  "pos": "n./v.",
+  "zh": "流程；處理"
+ },
+ "produce": {
+  "note": "動詞重音在後，名詞在前",
+  "pos": "v./n.",
+  "zh": "製作、產生；農產品"
+ },
+ "product": {
+  "note": "production 生產",
+  "pos": "n.",
+  "zh": "產品"
+ },
+ "production": {
+  "note": "production schedule 生產排程",
+  "pos": "n.",
+  "zh": "生產（作業）"
+ },
+ "profession": {
+  "note": "professional 專業的",
+  "pos": "n.",
+  "zh": "職業（專業）"
+ },
+ "professional": {
+  "note": "professional qualifications 專業資格",
+  "pos": "adj./n.",
+  "zh": "專業的；專業人士"
+ },
+ "progress": {
+  "note": "≠ process（流程），多益愛放在一起考",
+  "pos": "n./v.",
+  "zh": "進展"
+ },
+ "project": {
+  "note": "project manager 專案經理",
+  "pos": "n./v.",
+  "zh": "專案；預計"
+ },
+ "promise": {
+  "note": "later than promised 比承諾的晚",
+  "pos": "v./n.",
+  "zh": "承諾"
+ },
+ "promote": {
+  "note": "be promoted to 升任",
+  "pos": "v.",
+  "zh": "升遷；推廣"
+ },
+ "proof": {
+  "note": "proof of purchase 購買證明；prove 動詞",
+  "pos": "n.",
+  "zh": "證明"
+ },
+ "proposal": {
+  "note": "propose 動詞",
+  "pos": "n.",
+  "zh": "提案"
+ },
+ "provable": {
+  "note": "罕用，多益裡幾乎都是干擾項",
+  "pos": "adj.",
+  "zh": "可證明的"
+ },
+ "prove": {
+  "note": "proof 名詞；proven 過去分詞當形容詞「經證實的」",
+  "pos": "v.",
+  "zh": "證明"
+ },
+ "proven": {
+  "note": "a proven method 經證實有效的方法",
+  "pos": "adj.",
+  "zh": "經證實的"
+ },
+ "provision": {
+  "pos": "n.",
+  "zh": "條款；提供"
+ },
+ "publish": {
+  "note": "first published in 1974",
+  "pos": "v.",
+  "zh": "出版、發行"
+ },
+ "purchase": {
+  "note": "proof of purchase 購買證明；比 buy 正式",
+  "pos": "v./n.",
+  "zh": "購買"
+ },
+ "purpose": {
+  "note": "the purpose is to V 目的是要……",
+  "pos": "n.",
+  "zh": "目的"
+ },
+ "qualification": {
+  "pos": "n.",
+  "zh": "資格、學經歷"
+ },
+ "qualify": {
+  "note": "qualify for 符合……資格",
+  "pos": "v.",
+  "zh": "取得資格、符合條件"
+ },
+ "quarter": {
+  "note": "quarterly 每季的；Q1 第一季",
+  "pos": "n.",
+  "zh": "季（三個月）"
+ },
+ "quarterly": {
+  "note": "quarterly review 季度檢討會",
+  "pos": "adj./adv.",
+  "zh": "每季的、每季一次"
+ },
+ "quickness": {
+  "note": "罕用",
+  "pos": "n.",
+  "zh": "快速、敏捷"
+ },
+ "rapid": {
+  "note": "rapidly 副詞；rapid growth 快速成長",
+  "pos": "adj.",
+  "zh": "快速的"
+ },
+ "rapidity": {
+  "note": "罕用，一般講 speed；多益裡是干擾項",
+  "pos": "n.",
+  "zh": "快速"
+ },
+ "rapidness": {
+  "note": "幾乎不用，純干擾項",
+  "pos": "n.",
+  "zh": "快速"
+ },
+ "rate": {
+  "note": "advertising rates 廣告費率",
+  "pos": "n.",
+  "zh": "費率、價格；速度"
+ },
+ "readership": {
+  "note": "your continued readership 您長期的閱讀支持",
+  "pos": "n.",
+  "zh": "讀者群"
+ },
+ "recall": {
+  "note": "voluntary recall 自主召回",
+  "pos": "n./v.",
+  "zh": "召回（瑕疵品）；回想"
+ },
+ "receipt": {
+  "note": "proof of purchase 購買證明；注意 p 不發音",
+  "pos": "n.",
+  "zh": "收據、發票"
+ },
+ "recipient": {
+  "pos": "n.",
+  "zh": "收件人、接受者"
+ },
+ "recruit": {
+  "pos": "v./n.",
+  "zh": "招募；新進人員"
+ },
+ "reference": {
+  "note": "quoting reference LC-RTM-09 請註明編號",
+  "pos": "n.",
+  "zh": "（應徵的）編號；推薦人；參考"
+ },
+ "registration": {
+  "note": "registration closes 報名截止",
+  "pos": "n.",
+  "zh": "報名、登記"
+ },
+ "regret": {
+  "note": "we regret that... 很遺憾……（婉轉拒絕）",
+  "pos": "v./n.",
+  "zh": "遺憾、抱歉"
+ },
+ "regular": {
+  "note": "on a regular basis 定期地（介系詞只能用 on）",
+  "pos": "adj.",
+  "zh": "定期的、固定的"
+ },
+ "reimbursement": {
+  "note": "reimbursement form 報銷單",
+  "pos": "n.",
+  "zh": "（費用）報銷、核退"
+ },
+ "relocation": {
+  "note": "relocate 搬遷",
+  "pos": "n.",
+  "zh": "搬遷"
+ },
+ "remain": {
+  "note": "remain closed 持續關閉；remain unchanged 維持不變",
+  "pos": "v.",
+  "zh": "維持、仍然是"
+ },
+ "renew": {
+  "note": "renewal 續約",
+  "pos": "v.",
+  "zh": "續訂、更新"
+ },
+ "renovation": {
+  "note": "renovate 整修；newly renovated 剛整修好的",
+  "pos": "n.",
+  "zh": "整修、翻新"
+ },
+ "replacement": {
+  "pos": "n.",
+  "zh": "替換品、接替者"
+ },
+ "requirement": {
+  "pos": "n.",
+  "zh": "條件、要求"
+ },
+ "research": {
+  "note": "不可數；market research 市場調查",
+  "pos": "n./v.",
+  "zh": "研究、調查"
+ },
+ "reserve": {
+  "note": "reserved for visitors 訪客專用",
+  "pos": "v.",
+  "zh": "預約、保留"
+ },
+ "respond": {
+  "note": "response 名詞；respond to 回應",
+  "pos": "v.",
+  "zh": "回應、答覆"
+ },
+ "response": {
+  "note": "in response to 針對……的回應",
+  "pos": "n.",
+  "zh": "回應、反應"
+ },
+ "responsibility": {
+  "note": "responsibilities 工作內容（徵才廣告的標題）",
+  "pos": "n.",
+  "zh": "職責"
+ },
+ "responsible": {
+  "note": "be responsible for 負責",
+  "pos": "adj.",
+  "zh": "負責的"
+ },
+ "responsive": {
+  "note": "responsive to 對……有反應",
+  "pos": "adj.",
+  "zh": "反應靈敏的、有回應的"
+ },
+ "responsively": {
+  "note": "罕用，多半是干擾項",
+  "pos": "adv.",
+  "zh": "有回應地"
+ },
+ "restriction": {
+  "note": "dietary restrictions 飲食限制",
+  "pos": "n.",
+  "zh": "限制"
+ },
+ "result": {
+  "note": "quarterly results 季度業績",
+  "pos": "n./v.",
+  "zh": "結果；導致"
+ },
+ "resume": {
+  "note": "production resumed 生產恢復；當名詞是履歷（重音不同）",
+  "pos": "v.",
+  "zh": "恢復、繼續"
+ },
+ "resurfacing": {
+  "pos": "n.",
+  "zh": "（路面）重鋪"
+ },
+ "retail": {
+  "note": "retail accounts 零售客戶",
+  "pos": "n./adj.",
+  "zh": "零售（的）"
+ },
+ "review": {
+  "note": "quarterly review 季度檢討會",
+  "pos": "n./v.",
+  "zh": "檢討、審查；評論"
+ },
+ "routing": {
+  "note": "approval routing 簽核流程",
+  "pos": "n.",
+  "zh": "（流程的）傳送路徑"
+ },
+ "safety": {
+  "note": "safety training 安全訓練",
+  "pos": "n.",
+  "zh": "安全"
+ },
+ "satisfactory": {
+  "pos": "adj.",
+  "zh": "令人滿意的"
+ },
+ "scan": {
+  "note": "receipt scanning 收據掃描",
+  "pos": "v.",
+  "zh": "掃描"
+ },
+ "schedule": {
+  "note": "as scheduled 照原定時間；英式唸 /ˈʃedjuːl/",
+  "pos": "n./v.",
+  "zh": "行程、排程；安排"
+ },
+ "seminar": {
+  "pos": "n.",
+  "zh": "研討會"
+ },
+ "separate": {
+  "note": "a separate invoice 另一張請款單",
+  "pos": "adj./v.",
+  "zh": "分開的；分開"
+ },
+ "separately": {
+  "note": "dispatched separately 另外出貨",
+  "pos": "adv.",
+  "zh": "分別地、另外"
+ },
+ "session": {
+  "note": "training session 訓練課程",
+  "pos": "n.",
+  "zh": "（活動的）場次、時段"
+ },
+ "settle": {
+  "note": "be settled 被解決（不能用來講建築物位置）",
+  "pos": "v.",
+  "zh": "解決；定居"
+ },
+ "shareholder": {
+  "pos": "n.",
+  "zh": "股東"
+ },
+ "shipment": {
+  "pos": "n.",
+  "zh": "貨物、出貨（批次）"
+ },
+ "shortlist": {
+  "note": "shortlisted applicants 入選的應徵者",
+  "pos": "v./n.",
+  "zh": "列入入選名單"
+ },
+ "shuttle": {
+  "note": "shuttle bus 接駁巴士",
+  "pos": "n.",
+  "zh": "接駁車"
+ },
+ "slightly": {
+  "pos": "adv.",
+  "zh": "略微"
+ },
+ "software": {
+  "note": "不可數",
+  "pos": "n.",
+  "zh": "軟體"
+ },
+ "solution": {
+  "pos": "n.",
+  "zh": "解決方案"
+ },
+ "specific": {
+  "pos": "adj.",
+  "zh": "特定的、明確的"
+ },
+ "staff": {
+  "note": "集合名詞，不加 s",
+  "pos": "n.",
+  "zh": "（全體）員工"
+ },
+ "standard": {
+  "note": "the standard price 原價",
+  "pos": "n./adj.",
+  "zh": "標準（的）"
+ },
+ "stock": {
+  "note": "out of stock 缺貨；in stock 有貨",
+  "pos": "n.",
+  "zh": "庫存；股票"
+ },
+ "subject": {
+  "note": "Subject: 信件主旨；subject to change 可能異動",
+  "pos": "n./adj.",
+  "zh": "主旨、科目；受……影響的"
+ },
+ "submit": {
+  "note": "submission 提交",
+  "pos": "v.",
+  "zh": "提交、繳交"
+ },
+ "subscribe": {
+  "note": "subscriber 訂戶；subscription 訂閱",
+  "pos": "v.",
+  "zh": "訂閱"
+ },
+ "subscriber": {
+  "pos": "n.",
+  "zh": "訂戶"
+ },
+ "subscription": {
+  "pos": "n.",
+  "zh": "訂閱（期）"
+ },
+ "substitute": {
+  "note": "substitute A for B 用 A 代替 B",
+  "pos": "v./n.",
+  "zh": "替代；代替品"
+ },
+ "subtract": {
+  "pos": "v.",
+  "zh": "減去"
+ },
+ "suggest": {
+  "note": "suggest + V-ing，不能 suggest to V",
+  "pos": "v.",
+  "zh": "建議；顯示"
+ },
+ "summary": {
+  "note": "summaries 複數",
+  "pos": "n.",
+  "zh": "摘要、彙總"
+ },
+ "supervisor": {
+  "pos": "n.",
+  "zh": "主管、督導"
+ },
+ "supply": {
+  "note": "supplies 用品、耗材",
+  "pos": "n./v.",
+  "zh": "供應（品）"
+ },
+ "survey": {
+  "pos": "n./v.",
+  "zh": "問卷調查"
+ },
+ "technician": {
+  "pos": "n.",
+  "zh": "技師、技術人員"
+ },
+ "telephone": {
+  "note": "telephone extension 電話分機",
+  "pos": "n.",
+  "zh": "電話"
+ },
+ "temporarily": {
+  "note": "temporary 形容詞",
+  "pos": "adv.",
+  "zh": "暫時地"
+ },
+ "temporary": {
+  "note": "temporarily 副詞",
+  "pos": "adj.",
+  "zh": "暫時的"
+ },
+ "testing": {
+  "note": "testing procedures 檢測程序",
+  "pos": "n.",
+  "zh": "檢測、測試"
+ },
+ "total": {
+  "pos": "n./adj.",
+  "zh": "總額；全部的"
+ },
+ "transition": {
+  "note": "during the transition 過渡期間",
+  "pos": "n.",
+  "zh": "過渡（期）、轉換"
+ },
+ "tutorial": {
+  "note": "online tutorial 線上教學",
+  "pos": "n.",
+  "zh": "教學（課程）"
+ },
+ "unavailable": {
+  "pos": "adj.",
+  "zh": "無法使用的、不在的"
+ },
+ "unchanged": {
+  "note": "remains unchanged 維持不變",
+  "pos": "adj.",
+  "zh": "維持不變的"
+ },
+ "undergo": {
+  "note": "undergo resurfacing work 進行路面重鋪",
+  "pos": "v.",
+  "zh": "經歷、接受（工程／檢查）"
+ },
+ "underground": {
+  "note": "underground parking 地下停車場",
+  "pos": "adj./n.",
+  "zh": "地下的"
+ },
+ "underside": {
+  "note": "on the underside of the base 在底座下方",
+  "pos": "n.",
+  "zh": "底部、下方"
+ },
+ "uninterrupted": {
+  "note": "uninterrupted delivery 不斷刊、不斷貨",
+  "pos": "adj.",
+  "zh": "不中斷的"
+ },
+ "unit": {
+  "note": "a small number of units 少數幾台",
+  "pos": "n.",
+  "zh": "（產品的）台、個；單位"
+ },
+ "unplug": {
+  "pos": "v.",
+  "zh": "拔掉插頭"
+ },
+ "vacate": {
+  "pos": "v.",
+  "zh": "騰空、搬離"
+ },
+ "valid": {
+  "note": "no longer valid 已失效",
+  "pos": "adj.",
+  "zh": "有效的"
+ },
+ "vanish": {
+  "pos": "v.",
+  "zh": "消失"
+ },
+ "vendor": {
+  "pos": "n.",
+  "zh": "供應商、廠商"
+ },
+ "venue": {
+  "note": "change of venue 更換場地",
+  "pos": "n.",
+  "zh": "場地、會場"
+ },
+ "verify": {
+  "note": "verify the figures 核對數字",
+  "pos": "v.",
+  "zh": "查證、核實"
+ },
+ "visitor": {
+  "pos": "n.",
+  "zh": "訪客"
+ },
+ "voluntarily": {
+  "note": "voluntarily recalling 主動召回",
+  "pos": "adv.",
+  "zh": "自願地、主動地"
+ },
+ "voluntary": {
+  "note": "voluntarily 副詞；↔ mandatory",
+  "pos": "adj.",
+  "zh": "自願的、自主的"
+ },
+ "warehouse": {
+  "note": "warehousing 倉儲業",
+  "pos": "n.",
+  "zh": "倉庫"
+ },
+ "warehousing": {
+  "pos": "n.",
+  "zh": "倉儲（業）"
+ },
+ "whiteboard": {
+  "pos": "n.",
+  "zh": "白板"
+ }
+}
