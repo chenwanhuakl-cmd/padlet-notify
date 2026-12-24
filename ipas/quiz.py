@@ -61,6 +61,8 @@ import math
 import os
 import re
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -84,6 +86,7 @@ CATCHUP_SKIP_DAYS = 2  # 最近幾天發的不補發（原訊息還在眼前，�
 CATCHUP_WORDS = {"補答", "補題", "catchup", "/catchup"}
 STATUS_WORDS = {"進度", "狀態", "status", "/status"}
 MSGS_KEEP = 800  # 「訊息編號 → 題號」對照表留幾筆（一天約 10 筆，夠回頭補答兩個月前的）
+TG_TRIES = 4  # Telegram 連不上時重試幾次（GitHub runner 偶發 connection reset）
 
 DRY = "--dry" in sys.argv
 
@@ -100,21 +103,50 @@ def tg(method, params):
         return {"message_id": 0}
     url = f"https://api.telegram.org/bot{os.environ['IPAS_BOT_TOKEN']}/{method}"
     data = json.dumps(params).encode("utf-8")
-    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            res = json.loads(r.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        res = json.loads(e.read().decode("utf-8") or "{}")
-    if not res.get("ok"):
-        desc = res.get("description", "")
+    # GitHub 的 runner 連 api.telegram.org 偶爾會被 reset（12/24 15:05 那次就是
+    # TLS 交握到一半斷掉）。直接讓它炸掉的話整輪收件就停在那裡、Telegram 還會跳
+    # 一則「執行失敗」。這種斷線都是暫時的，等一下重打就好。
+    for attempt in range(1, TG_TRIES + 1):
+        last = attempt == TG_TRIES
+        req = urllib.request.Request(url, data=data,
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                res = json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            raw = e.read().decode("utf-8", "replace")
+            try:
+                res = json.loads(raw or "{}")
+            except json.JSONDecodeError:
+                # Telegram 前端出問題時回的是 HTML，不是 JSON
+                res = {"ok": False, "error_code": e.code, "description": raw.strip()[:200]}
+        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as e:
+            if last:
+                raise RuntimeError(f"Telegram {method} 連不上：{type(e).__name__} {e}") from e
+            print(f"  {method} 連線失敗（{type(e).__name__}），{2 ** attempt} 秒後重試")
+            time.sleep(2 ** attempt)
+            continue
+
+        if res.get("ok"):
+            return res["result"]
+
+        code, desc = res.get("error_code"), res.get("description", "")
+        if code == 429 and not last:
+            wait = int(res.get("parameters", {}).get("retry_after", 5)) + 1
+            print(f"  {method} 被限流，等 {wait} 秒再試")
+            time.sleep(wait)
+            continue
+        if code and code >= 500 and not last:
+            print(f"  {method} 伺服器回 {code}，{2 ** attempt} 秒後重試")
+            time.sleep(2 ** attempt)
+            continue
+
         hint = ""
-        if res.get("error_code") in (401, 404):
+        if code in (401, 404):
             hint = "（IPAS_BOT_TOKEN 不對：檢查 GitHub Secret 名稱、token 有沒有貼完整、前後有沒有空白）"
         elif "chat not found" in desc or "bot can't initiate" in desc or "blocked" in desc:
             hint = "（請先在 Telegram 打開新 bot 按「開始」或傳一則訊息；TG_CHAT_ID 也要是你本人的 id）"
         raise RuntimeError(f"Telegram {method} 失敗：{desc}{hint}")
-    return res["result"]
 
 
 def send_photo(path, caption):
@@ -132,15 +164,30 @@ def send_photo(path, caption):
                  f'filename="{os.path.basename(path)}"\r\nContent-Type: image/jpeg\r\n\r\n').encode("utf-8")
         body += f.read() + f"\r\n--{boundary}--\r\n".encode("utf-8")
     url = f"https://api.telegram.org/bot{os.environ['IPAS_BOT_TOKEN']}/sendPhoto"
-    req = urllib.request.Request(url, data=body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            res = json.loads(r.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        res = json.loads(e.read().decode("utf-8") or "{}")
-    if not res.get("ok"):
+    for attempt in range(1, TG_TRIES + 1):
+        last = attempt == TG_TRIES
+        req = urllib.request.Request(
+            url, data=body,
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                res = json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            res = json.loads(e.read().decode("utf-8", "replace") or "{}")
+        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as e:
+            if last:
+                raise RuntimeError(f"Telegram sendPhoto 連不上：{type(e).__name__} {e}") from e
+            print(f"  sendPhoto 連線失敗（{type(e).__name__}），{2 ** attempt} 秒後重試")
+            time.sleep(2 ** attempt)
+            continue
+        if res.get("ok"):
+            return res["result"]["message_id"]
+        code = res.get("error_code")
+        if code and code >= 500 and not last:
+            print(f"  sendPhoto 伺服器回 {code}，{2 ** attempt} 秒後重試")
+            time.sleep(2 ** attempt)
+            continue
         raise RuntimeError(f"Telegram sendPhoto 失敗：{res.get('description', '')}")
-    return res["result"]["message_id"]
 
 
 def send(text, keyboard=None):
