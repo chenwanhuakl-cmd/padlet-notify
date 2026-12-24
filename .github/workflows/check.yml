@@ -34,8 +34,21 @@ jobs:
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
         run: python check.py ${{ inputs.test && '--test' || '' }} ${{ github.event_name == 'workflow_dispatch' && '--manual' || '' }}
       - name: Save state
+        if: always()
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add state.json
-          git diff --cached --quiet || (git commit -m "update state" && git push)
+          # iPAS 和多益兩個 bot 每小時都在推 state，這裡不先抓最新的就會推不上去，
+          # 整輪的進度跟著沒了。只 add 自己這一份，不要碰別人的檔案。
+          for i in 1 2 3; do
+            git fetch -q origin main
+            git reset -q --mixed origin/main
+            git add state.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -q -m "update state"
+            if git push -q origin HEAD:main; then exit 0; fi
+            echo "推不上去（第 $i 次），重新抓遠端再試"
+            sleep $((i * 5))
+          done
+          echo "state 存不回去，這一輪的進度沒留下來" >&2
+          exit 1

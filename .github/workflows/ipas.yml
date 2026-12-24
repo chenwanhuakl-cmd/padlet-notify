@@ -71,7 +71,11 @@ jobs:
             git fetch -q origin main
             git show origin/main:ipas/state.json > /tmp/remote-state.json 2>/dev/null || echo '{}' > /tmp/remote-state.json
             python ipas/tools/merge_state.py /tmp/remote-state.json ipas/state.json ipas/state.json
-            git reset -q --soft origin/main
+            # 一定要 --mixed（預設）不能用 --soft：--soft 只搬 HEAD，索引還留著
+            # checkout 當下的舊檔案，commit 就會把別的 bot 剛寫進去的 state 一起
+            # 蓋回舊版（12/24 的 e959f89 就是這樣把 toeic 第一輪的進度洗掉）。
+            # --mixed 把索引對齊 origin/main、工作目錄不動，再只 add 自己這一份。
+            git reset -q --mixed origin/main
             git add ipas/state.json
             if git diff --cached --quiet; then exit 0; fi
             git commit -q -m "update ipas state"
