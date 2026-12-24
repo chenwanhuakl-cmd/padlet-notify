@@ -4,8 +4,19 @@
   - 上課日（依台灣政府行事曆，含補班日）12:50 後才檢查
   - 當天的聯絡簿（標題是今天日期，例如 10/19）有內容且已傳送後，當天就不再檢查
 
+怎麼讀聯絡簿（2026/12 換過）：
+  Padlet 在 12/23 前後把 /exports/ 整組拿掉了——RSS、csv、pdf 全部回 404，
+  連網頁 HTML 裡 rel="alternate" 自己宣告的那條 RSS 網址也 404。不是我們的
+  網址過期，是那個功能沒了，所以換網址、換帳號登入都沒有用。
+  改走網頁自己在用的那支 API：先抓 padlet 公開網頁，讀出它預載貼文用的
+  <link id="wishes-preload" href="/api/10/wishes?...">，再去打那個網址。
+  這樣 Padlet 哪天把 /api/10/ 改版，我們也會自動跟上，不用改程式。
+  代價：那是沒有公開文件的內部 API，可能說變就變。真的壞掉時 read_feed()
+  會發 Telegram 通知，不會像這次一樣悶聲紅一整天。
+
 環境變數：
-  FEED_URL         Padlet RSS 網址（含 token）
+  FEED_URL         Padlet 公開網頁網址，例如 https://padlet.com/<帳號>/<padlet 代號>
+                   （以前是 RSS 網址含 token，現在不用 token 了）
   TG_BOT_TOKEN     Telegram Bot token
   TG_CHAT_ID       你的 Telegram chat id
 參數：
@@ -22,12 +33,16 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-import xml.etree.ElementTree as ET
 
 STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "state.json")
 TW = datetime.timezone(datetime.timedelta(hours=8))
 START_TIME = datetime.time(12, 50)
 CALENDAR_URL = "https://cdn.jsdelivr.net/gh/ruyut/TaiwanCalendar/data/{year}.json"
+# 貼文 id 的算法跟著資料來源走。換來源時改這個字串，舊 state 會重新建檔、
+# 不會把整本聯絡簿當成新貼文發一遍。
+SOURCE = "padlet-api"
+WISHES_RE = re.compile(r'id="wishes-preload"[^>]*href="([^"]+)"')
+MAX_PAGES = 20
 
 
 def fetch(url, data=None):
@@ -59,18 +74,44 @@ def html_to_text(s):
     return "\n".join(ln for ln in lines if ln.strip()).strip()
 
 
-def load_items(feed_url):
-    root = ET.fromstring(fetch(feed_url))
+def wishes_url(padlet_url):
+    """從 padlet 公開網頁挖出它自己拿貼文用的 API 網址。"""
+    page = fetch(padlet_url).decode("utf-8", "replace")
+    m = WISHES_RE.search(page)
+    if not m:
+        raise RuntimeError(
+            "這個網頁裡找不到貼文的載入位址。FEED_URL 要放 padlet 的網頁網址，"
+            "例如 https://padlet.com/帳號/padlet-代號")
+    return urllib.parse.urljoin(padlet_url, html.unescape(m.group(1)))
+
+
+def load_items(padlet_url):
+    api = wishes_url(padlet_url)
     items = []
-    for it in root.iter("item"):
-        enc = it.find("enclosure")
-        items.append({
-            "id": it.findtext("guid") or it.findtext("link"),
-            "title": (it.findtext("title") or "").strip(),
-            "text": html_to_text(it.findtext("description")),
-            "image": enc.get("url") if enc is not None else "",
-            "link": it.findtext("link") or "",
-        })
+    for _ in range(MAX_PAGES):
+        d = json.loads(fetch(api))
+        for w in d.get("data", []):
+            a = w.get("attributes", {})
+            # 排程中、草稿、被隱藏的不要當成貼文
+            if not a.get("published") or a.get("is_content_hidden"):
+                continue
+            items.append({
+                "id": a.get("hashid") or str(w.get("id") or ""),
+                "title": (a.get("subject") or a.get("headline") or "").strip(),
+                "text": html_to_text(a.get("body")),
+                "image": a.get("attachment") or "",
+                "link": a.get("permalink") or padlet_url,
+                "at": a.get("created_at") or "",
+            })
+        nxt = (d.get("meta") or {}).get("next")
+        if not nxt:
+            break
+        # next 可能是整條網址，也可能只是 page_start 要帶的值
+        api = (urllib.parse.urljoin(api, nxt) if str(nxt).startswith(("http", "/"))
+               else re.sub(r"page_start=[^&]*", "page_start=" + urllib.parse.quote(str(nxt)), api))
+    # API 給的順序是看板上的排版順序，不是時間。排成舊→新，
+    # 這樣 --test 拿 items[-1] 還是最新那篇，通知也會照時間先後送。
+    items.sort(key=lambda it: it["at"])
     return items
 
 
@@ -135,18 +176,18 @@ def read_feed(state, today, first_run=False):
             # 殘缺狀態，等網址修好那一輪就會把現有貼文全部當成新的發一遍。
             raise
         if state.get("feed_error") != today.isoformat():
-            notify(f"⚠️ 聯絡簿抓不到了：RSS 網址回 HTTP {e.code}。\n\n"
-                   f"請在瀏覽器開一次那個網址確認。多半是 Padlet 的分享連結被重新產生、"
-                   f"或聯絡簿改成不公開了。\n"
-                   f"換好網址後到 GitHub → Settings → Secrets and variables → Actions "
-                   f"更新 FEED_URL，就會自己恢復。\n\n"
+            notify(f"⚠️ 聯絡簿抓不到了：HTTP {e.code}。\n\n"
+                   f"FEED_URL 現在要放 padlet 的「網頁網址」"
+                   f"（像 https://padlet.com/帳號/padlet-代號），不是舊的 RSS 網址。\n"
+                   f"先在瀏覽器開一次那個網址確認打得開，再到 GitHub → Settings → "
+                   f"Secrets and variables → Actions 更新 FEED_URL，就會自己恢復。\n\n"
                    f"（在修好之前每天只提醒這一次，不會一直吵。）")
             state["feed_error"] = today.isoformat()
             save_state(state)
-        print(f"RSS 網址失效（HTTP {e.code}），等換網址。已通知。")
+        print(f"聯絡簿抓不到（HTTP {e.code}），等換網址。已通知。")
         return None
     if state.pop("feed_error", None):
-        notify("✅ 聯絡簿的 RSS 網址恢復正常了，繼續監控。")
+        notify("✅ 聯絡簿又抓得到了，繼續監控。")
     return items
 
 
@@ -159,6 +200,14 @@ def main():
     state = {} if first_run else json.load(open(STATE_FILE, encoding="utf-8"))
     if state and "posts" not in state:  # 舊版格式
         state = {"posts": state}
+    # 換過資料來源：貼文 id 的算法跟著變，舊的雜湊表整張對不上。
+    # 這一輪只重建索引，不然會把整本聯絡簿當成新貼文發一遍。
+    # 跟 first_run 分開記：first_run 是「連 state 檔都沒有」，那種情況
+    # read_feed 不能寫檔（會寫出殘缺狀態），這裡已經有檔了，可以寫。
+    rebaseline = bool(state) and state.get("source") != SOURCE
+    if rebaseline:
+        print(f"資料來源換成 {SOURCE}，這一輪只重建索引、不發通知")
+    fresh = first_run or rebaseline
     posts = state.get("posts", {})
 
     if not manual:
@@ -196,27 +245,27 @@ def main():
 
         if is_today_card(item, today) and has_content:
             # 今天的聯絡簿：不論是剛發還是老師之前就先填好，都傳一次
-            if not first_run or manual:
+            if not fresh or manual:
                 send(item, "（今日）")
                 print("已通知今日聯絡簿：", item["title"])
                 today_sent = True
             continue
 
-        if first_run or posts.get(key) == h or not has_content:
+        if fresh or posts.get(key) == h or not has_content:
             continue  # 沒變動，或是老師先建的空白卡片
         label = "更新" if key in posts else "新貼文"
         send(item, label)
         print("已通知：", label, item["title"])
 
-    new_state = {"posts": new_posts}
+    new_state = {"posts": new_posts, "source": SOURCE}
     if today_sent:
         new_state["done"] = today.isoformat()
     elif state.get("done"):
         new_state["done"] = state["done"]
     if new_state != state:
         save_state(new_state)
-    if first_run:
-        print(f"第一次執行，已記錄 {len(items)} 篇現有貼文（不發通知）")
+    if fresh:
+        print(f"已記錄 {len(items)} 篇現有貼文（這一輪不發通知）")
 
 
 if __name__ == "__main__":
