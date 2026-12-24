@@ -1,0 +1,1010 @@
+[
+ {
+  "id": "P5-0001",
+  "seq": 1,
+  "part": 5,
+  "passage": null,
+  "tag": "詞性辨析",
+  "stem": "The marketing team's ------- to the new campaign has been overwhelmingly positive.",
+  "options": {
+   "A": "respond",
+   "B": "responsive",
+   "C": "response",
+   "D": "responsively"
+  },
+  "answer": "C",
+  "explain": "所有格 team's 後面要接名詞當主詞，只有 response 是名詞。respond 動詞、responsive 形容詞、responsively 副詞。",
+  "zh": "行銷團隊對新廣告活動的反應壓倒性地正面。"
+ },
+ {
+  "id": "P5-0002",
+  "seq": 2,
+  "part": 5,
+  "passage": null,
+  "tag": "時態（未來完成式）",
+  "stem": "By the time the auditors arrive next Monday, the finance department ------- all the quarterly reports.",
+  "options": {
+   "A": "completes",
+   "B": "completed",
+   "C": "has completed",
+   "D": "will have completed"
+  },
+  "answer": "D",
+  "explain": "By the time + 現在式（arrive）表未來，主要子句要用未來完成式 will have p.p.：在那個未來時間點之前就做完了。",
+  "zh": "到下週一稽核人員抵達時，財務部將已完成所有季報。"
+ },
+ {
+  "id": "P5-0003",
+  "seq": 3,
+  "part": 5,
+  "passage": null,
+  "tag": "介系詞 vs 連接詞",
+  "stem": "------- the heavy rain, the outdoor product launch proceeded as scheduled.",
+  "options": {
+   "A": "Although",
+   "B": "Despite",
+   "C": "However",
+   "D": "Because"
+  },
+  "answer": "B",
+  "explain": "空格後是名詞片語 the heavy rain，要用介系詞 Despite。Although / Because 是連接詞要接句子，However 是副詞。",
+  "zh": "儘管下大雨，戶外產品發表會仍照原定時間進行。"
+ },
+ {
+  "id": "P5-0004",
+  "seq": 4,
+  "part": 5,
+  "passage": null,
+  "tag": "語態",
+  "stem": "All visitors ------- to wear an identification badge while inside the laboratory.",
+  "options": {
+   "A": "are required",
+   "B": "require",
+   "C": "requiring",
+   "D": "have required"
+  },
+  "answer": "A",
+  "explain": "訪客是「被要求」，不是自己要求別人，所以用被動 are required to V。",
+  "zh": "所有訪客在實驗室內都必須配戴識別證。"
+ },
+ {
+  "id": "P6-0001-1",
+  "seq": 5,
+  "part": 6,
+  "passage": "P6-0001",
+  "tag": "不定詞省略 to 之後的原形",
+  "stem": "第 (1) 格",
+  "options": {
+   "A": "lasting",
+   "B": "last",
+   "C": "lasted",
+   "D": "lasts"
+  },
+  "answer": "B",
+  "explain": "be expected to 後面接原形動詞，所以是 to last。這裡空格前已有 to，填原形 last（持續）。",
+  "zh": "搬遷預計會持續兩個工作天。"
+ },
+ {
+  "id": "P6-0001-2",
+  "seq": 6,
+  "part": 6,
+  "passage": "P6-0001",
+  "tag": "片語辨析",
+  "stem": "第 (2) 格",
+  "options": {
+   "A": "because",
+   "B": "rather",
+   "C": "apart",
+   "D": "instead"
+  },
+  "answer": "D",
+  "explain": "instead of + V-ing（calling）＝「而不是打電話」。rather 要寫成 rather than、apart 要寫成 apart from 但語意不合。",
+  "zh": "這段期間需要聯絡會計部的同仁請改以電子郵件聯繫，不要打電話。"
+ },
+ {
+  "id": "P6-0001-3",
+  "seq": 7,
+  "part": 6,
+  "passage": "P6-0001",
+  "tag": "插入句",
+  "stem": "第 (3) 格",
+  "options": {
+   "A": "Please label all boxes with your name and new desk number.",
+   "B": "The cafeteria will also be closed for renovation that week.",
+   "C": "Applications for the position are due by the end of the month.",
+   "D": "Our quarterly results exceeded the forecast by twelve percent."
+  },
+  "answer": "A",
+  "explain": "下一句講「14 日下午五點後留在走廊的箱子會被清走」，前面一句必須也是在交代箱子怎麼處理，所以選 A（箱子要貼名字和新座位號）。其他三個選項與搬遷無關。",
+  "zh": "請在所有箱子上標註您的姓名與新座位號碼。"
+ },
+ {
+  "id": "P6-0001-4",
+  "seq": 8,
+  "part": 6,
+  "passage": "P6-0001",
+  "tag": "詞性辨析",
+  "stem": "第 (4) 格",
+  "options": {
+   "A": "patient",
+   "B": "patiently",
+   "C": "patience",
+   "D": "patients"
+  },
+  "answer": "C",
+  "explain": "所有格 your 後面要接名詞，且語意是「耐心」這個不可數抽象名詞 patience。patients（病人）語意不合。",
+  "zh": "感謝您在這段過渡期間的耐心配合。"
+ },
+ {
+  "id": "P5-0005",
+  "seq": 9,
+  "part": 5,
+  "passage": null,
+  "tag": "關係代名詞",
+  "stem": "The report ------- was submitted yesterday contains several errors in the sales figures.",
+  "options": {
+   "A": "who",
+   "B": "whose",
+   "C": "which",
+   "D": "where"
+  },
+  "answer": "C",
+  "explain": "先行詞 The report 是「物」，且關係子句缺主詞，用 which。who 用於人、whose 表所有格、where 代地方副詞。",
+  "zh": "昨天送出的那份報告在銷售數字上有幾個錯誤。"
+ },
+ {
+  "id": "P5-0006",
+  "seq": 10,
+  "part": 5,
+  "passage": null,
+  "tag": "主詞動詞一致",
+  "stem": "Each of the branch managers ------- responsible for submitting a monthly expense summary.",
+  "options": {
+   "A": "are",
+   "B": "being",
+   "C": "have been",
+   "D": "is"
+  },
+  "answer": "D",
+  "explain": "主詞是 Each（單數），不是 managers。Each of + 複數名詞 仍視為單數，動詞用 is。",
+  "zh": "每位分店經理都要負責繳交每月費用彙總表。"
+ },
+ {
+  "id": "P5-0007",
+  "seq": 11,
+  "part": 5,
+  "passage": null,
+  "tag": "比較級",
+  "stem": "This year's production costs are considerably ------- than they were last year.",
+  "options": {
+   "A": "low",
+   "B": "lower",
+   "C": "lowest",
+   "D": "lowly"
+  },
+  "answer": "B",
+  "explain": "後面有 than，前面必須是比較級 lower。considerably 是用來修飾比較級的副詞（大幅地）。",
+  "zh": "今年的生產成本比去年低很多。"
+ },
+ {
+  "id": "P5-0008",
+  "seq": 12,
+  "part": 5,
+  "passage": null,
+  "tag": "字彙",
+  "stem": "The new mobile application allows employees to ------- their travel expenses without filling out paper forms.",
+  "options": {
+   "A": "submit",
+   "B": "subtract",
+   "C": "subscribe",
+   "D": "substitute"
+  },
+  "answer": "A",
+  "explain": "submit 提交（費用報銷）。subtract 減去、subscribe 訂閱、substitute 替換，都不合文意。",
+  "zh": "新的行動應用程式讓員工不必填紙本表格就能提交差旅費用。"
+ },
+ {
+  "id": "P7-0001-1",
+  "seq": 13,
+  "part": 7,
+  "passage": "P7-0001",
+  "tag": "細節題",
+  "stem": "What is indicated about the position?",
+  "options": {
+   "A": "It involves communicating with specific clients.",
+   "B": "It requires frequent travel to eleven ports.",
+   "C": "It is a temporary contract ending in September.",
+   "D": "It reports directly to the company president."
+  },
+  "answer": "A",
+  "explain": "Responsibilities 第二點寫 Act as the main point of contact for three key retail accounts，就是「與特定客戶聯繫」。A、C、D 文中都沒提到。"
+ },
+ {
+  "id": "P7-0001-2",
+  "seq": 14,
+  "part": 7,
+  "passage": "P7-0001",
+  "tag": "NOT 題",
+  "stem": "What is NOT listed as a requirement for applicants?",
+  "options": {
+   "A": "Experience in freight forwarding or warehousing",
+   "B": "A university degree",
+   "C": "The ability to speak Dutch and English",
+   "D": "Knowledge of customs software"
+  },
+  "answer": "B",
+  "explain": "學位寫在 Requirements 之外，而且說 preferred but ... equivalent practical experience will be considered，是「加分」不是「必備」。NOT 題要逐項回頭對照，不能憑印象。"
+ },
+ {
+  "id": "P7-0001-3",
+  "seq": 15,
+  "part": 7,
+  "passage": "P7-0001",
+  "tag": "推論題",
+  "stem": "What will happen to applicants who are not shortlisted?",
+  "options": {
+   "A": "They will receive a written explanation.",
+   "B": "They will be contacted after 19 August.",
+   "C": "They will not be contacted by the company.",
+   "D": "They will be considered for other openings."
+  },
+  "answer": "C",
+  "explain": "最後一句 we are unable to respond to every application individually＝沒入選的不會收到回覆。這種客氣說法在多益很常考，要能翻譯成實際結果。"
+ },
+ {
+  "id": "P5-0009",
+  "seq": 16,
+  "part": 5,
+  "passage": null,
+  "tag": "介系詞（by vs until）",
+  "stem": "Please return the completed evaluation form ------- Friday at the latest.",
+  "options": {
+   "A": "until",
+   "B": "since",
+   "C": "during",
+   "D": "by"
+  },
+  "answer": "D",
+  "explain": "by = 在某時間點「之前完成」，用於一次性動作的期限；until = 持續到某時間。交回表格是一次性動作，用 by。",
+  "zh": "請最晚在星期五之前交回填妥的評估表。"
+ },
+ {
+  "id": "P5-0010",
+  "seq": 17,
+  "part": 5,
+  "passage": null,
+  "tag": "動名詞 vs 不定詞",
+  "stem": "The committee has recommended ------- the application deadline by two weeks.",
+  "options": {
+   "A": "to extend",
+   "B": "extension",
+   "C": "extending",
+   "D": "extended"
+  },
+  "answer": "C",
+  "explain": "recommend 後面接動名詞 V-ing，不接 to V。類似用法還有 suggest、consider、avoid、postpone。",
+  "zh": "委員會建議將申請截止日延後兩週。"
+ },
+ {
+  "id": "P5-0011",
+  "seq": 18,
+  "part": 5,
+  "passage": null,
+  "tag": "分詞構句",
+  "stem": "------- in 1998, Harrow Logistics now operates distribution centers in more than forty countries.",
+  "options": {
+   "A": "Founded",
+   "B": "Founding",
+   "C": "To found",
+   "D": "Founds"
+  },
+  "answer": "A",
+  "explain": "公司是「被創立」，分詞構句要用過去分詞 Founded（= Having been founded）。用 Founding 會變成公司去創立別人。",
+  "zh": "哈洛物流創立於 1998 年，目前在四十多個國家設有配送中心。"
+ },
+ {
+  "id": "P5-0012",
+  "seq": 19,
+  "part": 5,
+  "passage": null,
+  "tag": "詞性辨析",
+  "stem": "The maintenance technician repaired the conveyor belt ------- , allowing production to resume within the hour.",
+  "options": {
+   "A": "quick",
+   "B": "quickness",
+   "C": "quicker",
+   "D": "quickly"
+  },
+  "answer": "D",
+  "explain": "修飾動詞 repaired 要用副詞 quickly。quick 形容詞、quickness 名詞、quicker 比較級但句中沒有比較對象。",
+  "zh": "維修技師迅速修好了輸送帶，讓生產得以在一小時內恢復。"
+ },
+ {
+  "id": "P6-0002-1",
+  "seq": 20,
+  "part": 6,
+  "passage": "P6-0002",
+  "tag": "詞性辨析",
+  "stem": "第 (1) 格",
+  "options": {
+   "A": "complete",
+   "B": "completely",
+   "C": "completion",
+   "D": "completed"
+  },
+  "answer": "B",
+  "explain": "修飾形容詞 closed 要用副詞 completely。be completely closed＝完全封閉。",
+  "zh": "B2 與 B3 層在工程期間將完全封閉。"
+ },
+ {
+  "id": "P6-0002-2",
+  "seq": 21,
+  "part": 6,
+  "passage": "P6-0002",
+  "tag": "名詞單複數",
+  "stem": "第 (2) 格",
+  "options": {
+   "A": "charges",
+   "B": "charged",
+   "C": "charge",
+   "D": "charging"
+  },
+  "answer": "C",
+  "explain": "at no additional charge 是固定說法「不另收費」，charge 在此為單數不可數用法。",
+  "zh": "平常停在那兩層的員工可免費改停卡佛街的臨時停車場。"
+ },
+ {
+  "id": "P6-0002-3",
+  "seq": 22,
+  "part": 6,
+  "passage": "P6-0002",
+  "tag": "插入句",
+  "stem": "第 (3) 格",
+  "options": {
+   "A": "Please submit your reimbursement form to the payroll office.",
+   "B": "Parking permits issued last year are no longer valid.",
+   "C": "The garage will reopen as a paid facility in May.",
+   "D": "Employees are encouraged to carpool during this week."
+  },
+  "answer": "D",
+  "explain": "整篇在處理「停車位不夠」這件事，前文提供接駁車、後文說訪客車位不受影響，中間插入「鼓勵共乘」最連貫。B、D 會與「只是整修一週」矛盾，A 與停車無關。",
+  "zh": "鼓勵員工在這一週共乘上班。"
+ },
+ {
+  "id": "P6-0002-4",
+  "seq": 23,
+  "part": 6,
+  "passage": "P6-0002",
+  "tag": "詞性辨析",
+  "stem": "第 (4) 格",
+  "options": {
+   "A": "cooperation",
+   "B": "cooperate",
+   "C": "cooperative",
+   "D": "cooperatively"
+  },
+  "answer": "A",
+  "explain": "所有格 your 後面接名詞 cooperation（配合）。thank you for your cooperation 是商用書信的固定結尾。",
+  "zh": "造成不便敬請見諒，感謝您的配合。"
+ },
+ {
+  "id": "P5-0013",
+  "seq": 24,
+  "part": 5,
+  "passage": null,
+  "tag": "反身代名詞",
+  "stem": "Ms. Tanaka prepared the entire presentation ------- because her assistant was on medical leave.",
+  "options": {
+   "A": "she",
+   "B": "herself",
+   "C": "her",
+   "D": "hers"
+  },
+  "answer": "B",
+  "explain": "這裡要強調「她親自」，用反身代名詞 herself。主格 she、受格 her、所有格代名詞 hers 都不能放在這個位置。",
+  "zh": "田中女士因為助理請病假，所以整份簡報都是她自己做的。"
+ },
+ {
+  "id": "P5-0014",
+  "seq": 25,
+  "part": 5,
+  "passage": null,
+  "tag": "慣用搭配",
+  "stem": "The conference hotel is conveniently ------- within walking distance of the exhibition center.",
+  "options": {
+   "A": "placed",
+   "B": "stood",
+   "C": "located",
+   "D": "settled"
+  },
+  "answer": "C",
+  "explain": "be located + 地點 是「位於」的固定說法。be placed 指被放置、settled 指定居或解決，都不用於描述建築物位置。",
+  "zh": "會議飯店位置便利，步行即可到展覽中心。"
+ },
+ {
+  "id": "P5-0015",
+  "seq": 26,
+  "part": 5,
+  "passage": null,
+  "tag": "副詞子句連接詞",
+  "stem": "------- the shipment arrives at the loading dock, please notify the warehouse supervisor immediately.",
+  "options": {
+   "A": "In case of",
+   "B": "As soon as",
+   "C": "Owing to",
+   "D": "Instead of"
+  },
+  "answer": "B",
+  "explain": "空格後是完整句子，要用連接詞。As soon as（一……就……）語意也通。In case of / Owing to / Instead of 都是介系詞片語，後面只能接名詞。",
+  "zh": "貨物一送到卸貨區，請立刻通知倉庫主管。"
+ },
+ {
+  "id": "P5-0016",
+  "seq": 27,
+  "part": 5,
+  "passage": null,
+  "tag": "字彙",
+  "stem": "Attendance at the quarterly safety training session is ------- for all factory personnel.",
+  "options": {
+   "A": "mandatory",
+   "B": "voluntary",
+   "C": "temporary",
+   "D": "preliminary"
+  },
+  "answer": "A",
+  "explain": "for all personnel（全體人員）暗示沒有選擇餘地，用 mandatory 強制的。voluntary 自願的意思相反。",
+  "zh": "所有廠區人員都必須參加每季的安全訓練課程。"
+ },
+ {
+  "id": "P7-0002-1",
+  "seq": 28,
+  "part": 7,
+  "passage": "P7-0002",
+  "tag": "細節題",
+  "stem": "Why was the location changed?",
+  "options": {
+   "A": "The Didsbury office is being renovated.",
+   "B": "The original venue was too expensive.",
+   "C": "The meeting was moved to a different date.",
+   "D": "More people will be attending than expected."
+  },
+  "answer": "D",
+  "explain": "第一段明寫 because the number of attendees has grown to fifty-two。選項 B 把它換句話說成 More people will be attending。多益正解幾乎都是換句話說，不會原文照抄。"
+ },
+ {
+  "id": "P7-0002-2",
+  "seq": 29,
+  "part": 7,
+  "passage": "P7-0002",
+  "tag": "細節題",
+  "stem": "What are recipients asked to do by 8 November?",
+  "options": {
+   "A": "Confirm whether they need a parking space",
+   "B": "Submit their quarterly sales figures",
+   "C": "Book a train ticket to Brookfield Halt",
+   "D": "Arrive twenty minutes earlier than usual"
+  },
+  "answer": "A",
+  "explain": "If you plan to drive, reply ... by Friday 8 November so that I can reserve a space。注意題目問的是「到 11/8 之前要做什麼」，要定位到那個日期。"
+ },
+ {
+  "id": "P7-0002-3",
+  "seq": 30,
+  "part": 7,
+  "passage": "P7-0002",
+  "tag": "細節題",
+  "stem": "What else does Ms. Raman ask for in the same reply?",
+  "options": {
+   "A": "Suggested agenda items",
+   "B": "Confirmation of the start time",
+   "C": "Information about food restrictions",
+   "D": "The name of a train station"
+  },
+  "answer": "C",
+  "explain": "最後一段 Let me know about dietary requirements in the same reply＝飲食需求，也就是 food restrictions。"
+ },
+ {
+  "id": "P5-0017",
+  "seq": 31,
+  "part": 5,
+  "passage": null,
+  "tag": "時態（過去完成式）",
+  "stem": "Mr. Alvarez ------- with the firm for twelve years before he was promoted to regional director.",
+  "options": {
+   "A": "has worked",
+   "B": "works",
+   "C": "is working",
+   "D": "had worked"
+  },
+  "answer": "D",
+  "explain": "before 後面是過去式 was promoted，「在那之前已經做了十二年」要用過去完成式 had worked。",
+  "zh": "艾瓦瑞茲先生在升任區域總監之前，已經在這家公司任職十二年。"
+ },
+ {
+  "id": "P5-0018",
+  "seq": 32,
+  "part": 5,
+  "passage": null,
+  "tag": "詞性辨析",
+  "stem": "The board approved the merger proposal without -------.",
+  "options": {
+   "A": "hesitate",
+   "B": "hesitation",
+   "C": "hesitant",
+   "D": "hesitantly"
+  },
+  "answer": "B",
+  "explain": "without 是介系詞，後面要接名詞 hesitation。這是多益最常考的「介系詞後接名詞」。",
+  "zh": "董事會毫不猶豫地通過了併購案。"
+ },
+ {
+  "id": "P5-0019",
+  "seq": 33,
+  "part": 5,
+  "passage": null,
+  "tag": "假設語氣（與過去事實相反）",
+  "stem": "If the vendor ------- us about the delay earlier, we could have adjusted the production schedule.",
+  "options": {
+   "A": "notifies",
+   "B": "notified",
+   "C": "has notified",
+   "D": "had notified"
+  },
+  "answer": "D",
+  "explain": "主要子句是 could have p.p.，if 子句要用過去完成式 had notified。這組搭配要整組背起來。",
+  "zh": "如果供應商早點通知我們延遲的事，我們本來可以調整生產排程。"
+ },
+ {
+  "id": "P5-0020",
+  "seq": 34,
+  "part": 5,
+  "passage": null,
+  "tag": "介系詞 vs 連接詞",
+  "stem": "The east wing of the office will remain closed ------- the renovation work is completed.",
+  "options": {
+   "A": "during",
+   "B": "by",
+   "C": "until",
+   "D": "throughout"
+  },
+  "answer": "C",
+  "explain": "空格後是完整句子，只有 until 可以當連接詞。during / throughout 是介系詞，by 在此也只能接名詞。",
+  "zh": "辦公室東翼在整修完成前會持續關閉。"
+ },
+ {
+  "id": "P6-0003-1",
+  "seq": 35,
+  "part": 6,
+  "passage": "P6-0003",
+  "tag": "時態",
+  "stem": "第 (1) 格",
+  "options": {
+   "A": "selected",
+   "B": "select",
+   "C": "selecting",
+   "D": "are selected"
+  },
+  "answer": "A",
+  "explain": "last quarter 是明確的過去時間，關係子句要用過去式 selected。這裡 the platform (which) we selected 省略了關係代名詞。",
+  "zh": "上一季我們選定的那個平台。"
+ },
+ {
+  "id": "P6-0003-2",
+  "seq": 36,
+  "part": 6,
+  "passage": "P6-0003",
+  "tag": "語態",
+  "stem": "第 (2) 格",
+  "options": {
+   "A": "will hold",
+   "B": "will be held",
+   "C": "have held",
+   "D": "holding"
+  },
+  "answer": "B",
+  "explain": "主詞 Training sessions 是被舉辦的，要用被動 will be held。這題是多益最高頻的主動被動判斷。",
+  "zh": "訓練課程將於 5 月 20 日與 22 日在林肯廳舉行。"
+ },
+ {
+  "id": "P6-0003-3",
+  "seq": 37,
+  "part": 6,
+  "passage": "P6-0003",
+  "tag": "插入句",
+  "stem": "第 (3) 格",
+  "options": {
+   "A": "The Lincoln Room seats up to two hundred people.",
+   "B": "Last year's expense total exceeded the approved budget.",
+   "C": "Our new office in Osaka will open the following month.",
+   "D": "Registration is required and closes on 16 May."
+  },
+  "answer": "D",
+  "explain": "後一句說「無法參加任一場次的人可以改看線上教學」，所以前一句必須在講「報名」這件事。A 提到報名截止日，接得最順。",
+  "zh": "需事先報名，報名於 5 月 16 日截止。"
+ },
+ {
+  "id": "P6-0003-4",
+  "seq": 38,
+  "part": 6,
+  "passage": "P6-0003",
+  "tag": "介系詞片語",
+  "stem": "第 (4) 格",
+  "options": {
+   "A": "in",
+   "B": "at",
+   "C": "on",
+   "D": "for"
+  },
+  "answer": "C",
+  "explain": "on a regular basis＝定期地，是固定片語，介系詞只能用 on。",
+  "zh": "請把這份備忘錄轉給您部門中會定期報銷費用的同仁。"
+ },
+ {
+  "id": "P5-0021",
+  "seq": 39,
+  "part": 5,
+  "passage": null,
+  "tag": "分詞形容詞",
+  "stem": "Market research indicates that consumers are increasingly ------- about the environmental impact of packaging.",
+  "options": {
+   "A": "concerned",
+   "B": "concerning",
+   "C": "concern",
+   "D": "concernedly"
+  },
+  "answer": "A",
+  "explain": "be concerned about 是「擔心、在意」的固定搭配。concerning 當形容詞是「令人擔憂的」，修飾事物不修飾人。",
+  "zh": "市場調查顯示，消費者越來越在意包裝對環境的影響。"
+ },
+ {
+  "id": "P5-0022",
+  "seq": 40,
+  "part": 5,
+  "passage": null,
+  "tag": "數量代名詞",
+  "stem": "------- of the two proposals offers a satisfactory solution, so the committee has requested a third.",
+  "options": {
+   "A": "Either",
+   "B": "Neither",
+   "C": "None",
+   "D": "Both"
+  },
+  "answer": "B",
+  "explain": "後半句說「所以又要了第三份」，表示兩份都不行，用 Neither（兩者皆非）。None 用於三者以上，Both 要搭配複數動詞 offer。",
+  "zh": "這兩份提案都沒有提供令人滿意的解決方案，因此委員會又要了第三份。"
+ },
+ {
+  "id": "P5-0023",
+  "seq": 41,
+  "part": 5,
+  "passage": null,
+  "tag": "詞性辨析",
+  "stem": "The company's ------- growth in the Southeast Asian market surprised industry analysts.",
+  "options": {
+   "A": "rapidly",
+   "B": "rapidity",
+   "C": "rapidness",
+   "D": "rapid"
+  },
+  "answer": "D",
+  "explain": "修飾名詞 growth 要用形容詞 rapid。所有格 company's 之後、名詞之前的空格，答案幾乎都是形容詞。",
+  "zh": "該公司在東南亞市場的快速成長令產業分析師感到意外。"
+ },
+ {
+  "id": "P5-0024",
+  "seq": 42,
+  "part": 5,
+  "passage": null,
+  "tag": "語態",
+  "stem": "The annual financial report ------- to all shareholders at the end of next week.",
+  "options": {
+   "A": "will distribute",
+   "B": "is distributing",
+   "C": "will be distributed",
+   "D": "has distributed"
+  },
+  "answer": "C",
+  "explain": "報告是被發送的，主詞是物，要用被動 will be distributed。看到主詞是「東西」而動詞是「發送、寄出」就要想到被動。",
+  "zh": "年度財務報告將於下週末發送給全體股東。"
+ },
+ {
+  "id": "P7-0003-1",
+  "seq": 43,
+  "part": 7,
+  "passage": "P7-0003",
+  "tag": "細節題",
+  "stem": "How can customers tell whether their kettle is affected?",
+  "options": {
+   "A": "By checking the colour of the power cord",
+   "B": "By looking at a code on the bottom of the base",
+   "C": "By contacting the shop where it was bought",
+   "D": "By reading the date printed on the receipt"
+  },
+  "answer": "B",
+  "explain": "Affected units carry a batch code beginning with VK24 on the underside of the base。underside of the base＝bottom of the base。"
+ },
+ {
+  "id": "P7-0003-2",
+  "seq": 44,
+  "part": 7,
+  "passage": "P7-0003",
+  "tag": "NOT 題",
+  "stem": "What are customers told NOT to do?",
+  "options": {
+   "A": "Take the kettle back to the store",
+   "B": "Unplug the kettle",
+   "C": "Call the recall line",
+   "D": "Fill in an online form"
+  },
+  "answer": "A",
+  "explain": "Do not return the product to the shop where it was purchased 是明確禁止的動作。其餘三項公告都要求或允許。"
+ },
+ {
+  "id": "P7-0003-3",
+  "seq": 45,
+  "part": 7,
+  "passage": "P7-0003",
+  "tag": "細節題",
+  "stem": "What is stated about the replacement process?",
+  "options": {
+   "A": "Customers must provide a receipt.",
+   "B": "Replacements will arrive within two days.",
+   "C": "Only units bought online are eligible.",
+   "D": "Collection will be arranged at no cost."
+  },
+  "answer": "D",
+  "explain": "We will arrange free collection＝免費到府收件。A 被 A proof of purchase is not required 直接否定，C 的天數是十個工作天不是兩天。"
+ },
+ {
+  "id": "P5-0025",
+  "seq": 46,
+  "part": 5,
+  "passage": null,
+  "tag": "慣用搭配",
+  "stem": "Please ------- in mind that the employee cafeteria closes at 2:00 P.M. on weekends.",
+  "options": {
+   "A": "hold",
+   "B": "keep",
+   "C": "take",
+   "D": "put"
+  },
+  "answer": "B",
+  "explain": "keep in mind 是「記住、留意」的固定片語，不能換成 hold / take / put。",
+  "zh": "請記得員工餐廳週末下午兩點就關門。"
+ },
+ {
+  "id": "P5-0026",
+  "seq": 47,
+  "part": 5,
+  "passage": null,
+  "tag": "字彙",
+  "stem": "The project manager asked the team to ------- all budget figures before Thursday's review meeting.",
+  "options": {
+   "A": "vary",
+   "B": "vanish",
+   "C": "verify",
+   "D": "vacate"
+  },
+  "answer": "C",
+  "explain": "verify 查證、核實。vary 變動、vanish 消失、vacate 騰空，都與核對數字無關。",
+  "zh": "專案經理要求團隊在週四審查會議前核對所有預算數字。"
+ },
+ {
+  "id": "P5-0027",
+  "seq": 48,
+  "part": 5,
+  "passage": null,
+  "tag": "詞性辨析",
+  "stem": "All job applicants must provide written ------- of their professional qualifications.",
+  "options": {
+   "A": "proof",
+   "B": "prove",
+   "C": "proven",
+   "D": "provable"
+  },
+  "answer": "A",
+  "explain": "形容詞 written 後面要接名詞，proof（證明）是名詞。prove 是動詞，proven / provable 是形容詞。",
+  "zh": "所有求職者都必須提供專業資格的書面證明。"
+ },
+ {
+  "id": "P5-0028",
+  "seq": 49,
+  "part": 5,
+  "passage": null,
+  "tag": "時態＋語態",
+  "stem": "Ever since the new scheduling system ------- , overtime hours have decreased by nearly 30 percent.",
+  "options": {
+   "A": "introduces",
+   "B": "is introducing",
+   "C": "will introduce",
+   "D": "was introduced"
+  },
+  "answer": "D",
+  "explain": "系統是被導入的，且 Ever since 引導的子句講過去某個時點，用過去式被動 was introduced。",
+  "zh": "自從導入新的排班系統以來，加班時數減少了近三成。"
+ },
+ {
+  "id": "P6-0004-1",
+  "seq": 50,
+  "part": 6,
+  "passage": "P6-0004",
+  "tag": "時態",
+  "stem": "第 (1) 格",
+  "options": {
+   "A": "expired",
+   "B": "expires",
+   "C": "has expired",
+   "D": "was expiring"
+  },
+  "answer": "B",
+  "explain": "9 月 30 日是未來的到期日，英文習慣用現在簡單式表「已排定的未來」，用 expires。用過去式會變成已經過期，與後面的續約邀請矛盾。",
+  "zh": "您訂閱的《工業設計季刊》將於 9 月 30 日到期。"
+ },
+ {
+  "id": "P6-0004-2",
+  "seq": 51,
+  "part": 6,
+  "passage": "P6-0004",
+  "tag": "字彙",
+  "stem": "第 (2) 格",
+  "options": {
+   "A": "progress",
+   "B": "profession",
+   "C": "process",
+   "D": "provision"
+  },
+  "answer": "C",
+  "explain": "process 流程、手續。前面在描述續約步驟，所以「整個流程不到兩分鐘」。progress 是進展、profession 是職業、provision 是條款。",
+  "zh": "整個流程不到兩分鐘。"
+ },
+ {
+  "id": "P6-0004-3",
+  "seq": 52,
+  "part": 6,
+  "passage": "P6-0004",
+  "tag": "插入句",
+  "stem": "第 (3) 格",
+  "options": {
+   "A": "Renewing early also guarantees uninterrupted delivery.",
+   "B": "We regret that back issues are no longer available.",
+   "C": "The magazine was first published in 1974 in Lisbon.",
+   "D": "Advertising rates for next year will rise slightly."
+  },
+  "answer": "A",
+  "explain": "後一句用「如果 9 月 15 日前沒收到回覆，最後一期就是十月號」在催促，前面放「提早續訂還能確保不斷刊」語氣最連貫，也是在推續約。其他三項都離題。",
+  "zh": "提早續訂還能確保雜誌不會斷刊。"
+ },
+ {
+  "id": "P6-0004-4",
+  "seq": 53,
+  "part": 6,
+  "passage": "P6-0004",
+  "tag": "分詞形容詞",
+  "stem": "第 (4) 格",
+  "options": {
+   "A": "continue",
+   "B": "continuing",
+   "C": "continuously",
+   "D": "continued"
+  },
+  "answer": "D",
+  "explain": "修飾名詞 readership 要用形容詞，continued 是「持續的」慣用搭配（your continued support / readership）。",
+  "zh": "感謝您長期的支持與閱讀。"
+ },
+ {
+  "id": "P5-0029",
+  "seq": 54,
+  "part": 5,
+  "passage": null,
+  "tag": "介系詞",
+  "stem": "The quarterly sales seminar will be held ------- the third floor of the Weston Building.",
+  "options": {
+   "A": "on",
+   "B": "in",
+   "C": "at",
+   "D": "to"
+  },
+  "answer": "A",
+  "explain": "樓層用 on：on the third floor。in 用於空間內部、at 用於地點的一點。",
+  "zh": "季度銷售研討會將在威斯頓大樓三樓舉行。"
+ },
+ {
+  "id": "P5-0030",
+  "seq": 55,
+  "part": 5,
+  "passage": null,
+  "tag": "字彙",
+  "stem": "Because of a ------- in the supply chain, deliveries to northern distributors may be delayed by up to five days.",
+  "options": {
+   "A": "distinction",
+   "B": "distribution",
+   "C": "disruption",
+   "D": "discretion"
+  },
+  "answer": "C",
+  "explain": "disruption 中斷、擾亂，會造成延遲。distinction 區別、distribution 配送、discretion 自行斟酌，都不合文意。",
+  "zh": "由於供應鏈中斷，送往北部經銷商的貨物可能延遲最多五天。"
+ },
+ {
+  "id": "P5-0031",
+  "seq": 56,
+  "part": 5,
+  "passage": null,
+  "tag": "不定詞當補語",
+  "stem": "The purpose of the employee survey is ------- how staff members feel about the new flexible-hours policy.",
+  "options": {
+   "A": "determine",
+   "B": "to determine",
+   "C": "determining",
+   "D": "determined"
+  },
+  "answer": "B",
+  "explain": "The purpose is to V 是固定句型：目的是要做某事。動名詞 determining 在這裡語意與結構都不自然。",
+  "zh": "這份員工問卷的目的是了解同仁對新彈性工時政策的看法。"
+ },
+ {
+  "id": "P5-0032",
+  "seq": 57,
+  "part": 5,
+  "passage": null,
+  "tag": "代名詞",
+  "stem": "Ms. Oyelaran has been with the firm longer than ------- else on the management team.",
+  "options": {
+   "A": "anyone",
+   "B": "someone",
+   "C": "everyone",
+   "D": "no one"
+  },
+  "answer": "A",
+  "explain": "比較級句型 longer than anyone else 是「比其他任何人都久」的固定說法，否定或比較語境用 anyone。",
+  "zh": "歐耶拉蘭女士在這家公司的年資比管理團隊中任何人都久。"
+ },
+ {
+  "id": "P7-0004-1",
+  "seq": 58,
+  "part": 7,
+  "passage": "P7-0004",
+  "tag": "主旨／問題題",
+  "stem": "What problem does the delivery note describe?",
+  "options": {
+   "A": "An item was delivered to the wrong address.",
+   "B": "The customer was charged the wrong amount.",
+   "C": "Part of the order is temporarily out of stock.",
+   "D": "The order was dispatched later than promised."
+  },
+  "answer": "C",
+  "explain": "Two black toner cartridges are on back order＝缺貨待補。on back order 是商務常見說法，要認得。"
+ },
+ {
+  "id": "P7-0004-2",
+  "seq": 59,
+  "part": 7,
+  "passage": "P7-0004",
+  "tag": "細節題",
+  "stem": "What is suggested about the remaining cartridges?",
+  "options": {
+   "A": "They will cost more than the original price.",
+   "B": "They will be sent without an extra delivery fee.",
+   "C": "They must be collected from the warehouse.",
+   "D": "They have already been paid for."
+  },
+  "answer": "B",
+  "explain": "dispatched separately at no extra delivery charge＝不另收運費。D 被 You have not been invoiced for the outstanding items 否定。"
+ },
+ {
+  "id": "P7-0004-3",
+  "seq": 60,
+  "part": 7,
+  "passage": "P7-0004",
+  "tag": "計算題",
+  "stem": "By what date must damage be reported?",
+  "options": {
+   "A": "21 June",
+   "B": "12 June",
+   "C": "7 July",
+   "D": "19 June"
+  },
+  "answer": "D",
+  "explain": "within five days of the dispatch date，出貨日是 14 June，14+5=19 June。21 June 是缺貨補出的預計到貨日，故意放在選項裡當陷阱。計算題先抓基準日再加天數，文中其他日期都要先排除。"
+ }
+]

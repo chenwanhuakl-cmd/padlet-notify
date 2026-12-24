@@ -1,0 +1,91 @@
+name: TOEIC Reading Drill
+
+on:
+  schedule:
+    # 台灣時間 09:00～24:00 每小時跑一次（UTC 01:00～16:00）。
+    # 程式自己會判斷：19:00 以後、而且距離上一輪滿了天數，才發新的一輪；
+    # 其餘時間只收作答。所以這裡不用排得很精準，誤點幾小時也沒關係。
+    - cron: "0 1-16 * * *"
+  #   toeic          → 到了日子就發一輪
+  #   toeic-collect  → 只收作答
+  repository_dispatch:
+    types: [toeic, toeic-collect]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "auto = 照排程判斷；collect = 只收作答；force = 立刻發下一輪；catchup = 重發沒作答的題；probe = 只看 Telegram 佇列（不收走）"
+        required: false
+        default: "auto"
+      date:
+        description: "catchup 專用：只補這一天發的題（12/26、1226 都可以）；空白＝補昨天以前的全部"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency: toeic
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # 題庫做壞了（正解不在選項裡、Part 6 的空格對不上）寧可這裡就停，
+      # 也不要把壞掉的題目發出去——發出去才發現就只能靠補答重來一遍。
+      - name: Check question bank
+        run: python toeic/tools/check_bank.py
+
+      - name: Run TOEIC bot
+        env:
+          TOEIC_BOT_TOKEN: ${{ secrets.TOEIC_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          # 經環境變數帶進去，不要讓使用者輸入的字串直接拼進 shell 指令
+          TOEIC_DATE: ${{ inputs.date }}
+        run: >-
+          python toeic/quiz.py
+          ${{ (github.event.action == 'toeic-collect' || inputs.mode == 'collect') && '--collect' || '' }}
+          ${{ inputs.mode == 'force' && '--force' || '' }}
+          ${{ inputs.mode == 'probe' && '--probe' || '' }}
+          ${{ inputs.mode == 'catchup' && '--catchup' || '' }}
+          ${{ inputs.mode == 'catchup' && '"$TOEIC_DATE"' || '' }}
+
+      - name: Save state
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          # 發題那一輪和收作答那一輪可能同時在跑，兩邊都改了 state.json。
+          # 直接 rebase 必定文字衝突，整輪進度就沒了——可是題早就發到 Telegram，
+          # 下一輪會再發一遍。所以改成：抓遠端最新版，在 JSON 層級合併，再推上去。
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main
+            git show origin/main:toeic/state.json > /tmp/remote-state.json 2>/dev/null || echo '{}' > /tmp/remote-state.json
+            python toeic/tools/merge_state.py /tmp/remote-state.json toeic/state.json toeic/state.json
+            git reset -q --soft origin/main
+            git add toeic/state.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -q -m "update toeic state"
+            if git push -q origin HEAD:main; then exit 0; fi
+            echo "推不上去（第 $i 次），重新抓遠端合併再試"
+            sleep $((i * 5))
+          done
+          echo "state 存不回去，這一輪的進度沒留下來" >&2
+          exit 1
+
+      - name: Tell Telegram the run failed
+        if: failure()
+        env:
+          TOEIC_BOT_TOKEN: ${{ secrets.TOEIC_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          curl -sS -X POST "https://api.telegram.org/bot$TOEIC_BOT_TOKEN/sendMessage" \
+            --form-string "chat_id=$TG_CHAT_ID" \
+            --form-string "text=⚠️ 多益機器人這次執行失敗了，題目可能沒發出去、或進度沒存檔。$RUN_URL"

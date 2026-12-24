@@ -1,0 +1,833 @@
+#!/usr/bin/env python3
+"""多益（TOEIC）閱讀陪練 bot。
+
+每隔幾天發一批原創模擬題到 Telegram，按鈕作答，答完把對錯和解析寫回那則訊息；
+答錯的題照間隔複習（SRS）再出一次。題型只做閱讀：
+  Part 5  單句填空（文法、詞性、慣用搭配）
+  Part 6  段落填空（一篇短文挖四個空）
+  Part 7  閱讀理解（一篇文章問二～四題）
+聽力（Part 2/3/4）之後要加的話，走 sendVoice + TTS，資料結構已經留好 part 欄位。
+
+題目全部是原創：市售題本和官方試題有版權，不能搬。
+
+執行方式（workflow 會帶旗標）：
+  python toeic/quiz.py              到了日子就發一輪，順便收作答
+  python toeic/quiz.py --collect    只收作答，不發題
+  python toeic/quiz.py --force      不管隔幾天，立刻發下一輪
+  python toeic/quiz.py --catchup [日期]   重發沒作答的題
+  python toeic/quiz.py --probe      只看 Telegram 佇列，不收走
+  python toeic/quiz.py --dry        什麼都不送，印在畫面上
+
+在 Telegram 聊天室裡打「進度」看統計，打「補答」重發漏掉的題。
+"""
+
+import collections
+import datetime
+import html
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+
+TW = datetime.timezone(datetime.timedelta(hours=8))
+HERE = os.path.dirname(os.path.abspath(__file__))
+STATE_FILE = os.path.join(HERE, "state.json")
+QUESTIONS_FILE = os.path.join(HERE, "data", "questions.json")
+PASSAGES_FILE = os.path.join(HERE, "data", "passages.json")
+CONFIG_FILE = os.path.join(HERE, "data", "config.json")
+
+TOKEN_ENV, CHAT_ENV = "TOEIC_BOT_TOKEN", "TG_CHAT_ID"
+SEND_FROM_HOUR, SEND_TO_HOUR = 19, 24  # 晚上才發，不要跟早上的 iPAS 每日一課撞在一起
+SRS_WRONG_DAYS, SRS_RIGHT_DAYS = 3, [7, 16]  # 答錯 3 天後再出；答對依序 7、16 天後確認，之後畢業
+REVIEW_BACKOFF_MAX = 21  # 複習題連續發出去沒人按，間隔逐次加倍，最多拉到幾天
+COLLECT_ROUNDS = 10  # 一次執行最多向 Telegram 撈幾批更新（一批最多 100 筆）
+CATCHUP_MAX = 20     # 一次最多補發幾題
+CATCHUP_SKIP_DAYS = 1  # 最近幾天發的不補發（原訊息還在眼前，按鈕也還有效）
+CATCHUP_WORDS = ("補答", "補題", "catchup", "/catchup")
+STATUS_WORDS = {"進度", "狀態", "status", "/status"}
+WRONG_WORDS = {"錯題", "錯的", "wrong", "/wrong"}
+MSGS_KEEP = 800  # 「訊息編號 → 題號」對照表留幾筆
+TG_TRIES = 4     # Telegram 連不上時重試幾次（GitHub runner 偶發 connection reset）
+LOW_STOCK = 3    # 沒發過的新題剩不到幾輪的量時，提醒補題
+
+PART_NAME = {5: "單句填空", 6: "段落填空", 7: "閱讀理解"}
+
+DRY = "--dry" in sys.argv
+
+
+# ----------------------------------------------------------------------
+# Telegram
+# ----------------------------------------------------------------------
+def tg(method, params):
+    if DRY:
+        if method in ("sendMessage", "editMessageText"):
+            print(f"\n===== {method} =====\n{params.get('text')}")
+            if params.get("reply_markup"):
+                print("[按鈕]", " ".join(b["text"] for b in params["reply_markup"]["inline_keyboard"][0]))
+        return {"message_id": 0}
+    url = f"https://api.telegram.org/bot{os.environ[TOKEN_ENV]}/{method}"
+    data = json.dumps(params).encode("utf-8")
+    # GitHub 的 runner 連 api.telegram.org 偶爾會在 TLS 交握中被 reset。
+    # 直接讓它炸掉的話整輪就停在那裡，但其實等一下重打就通了。
+    for attempt in range(1, TG_TRIES + 1):
+        last = attempt == TG_TRIES
+        req = urllib.request.Request(url, data=data,
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                res = json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            raw = e.read().decode("utf-8", "replace")
+            try:
+                res = json.loads(raw or "{}")
+            except json.JSONDecodeError:
+                # Telegram 前端出問題時回的是 HTML，不是 JSON
+                res = {"ok": False, "error_code": e.code, "description": raw.strip()[:200]}
+        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as e:
+            if last:
+                raise RuntimeError(f"Telegram {method} 連不上：{type(e).__name__} {e}") from e
+            print(f"  {method} 連線失敗（{type(e).__name__}），{2 ** attempt} 秒後重試")
+            time.sleep(2 ** attempt)
+            continue
+
+        if res.get("ok"):
+            return res["result"]
+
+        code, desc = res.get("error_code"), res.get("description", "")
+        if code == 429 and not last:
+            wait = int(res.get("parameters", {}).get("retry_after", 5)) + 1
+            print(f"  {method} 被限流，等 {wait} 秒再試")
+            time.sleep(wait)
+            continue
+        if code and code >= 500 and not last:
+            print(f"  {method} 伺服器回 {code}，{2 ** attempt} 秒後重試")
+            time.sleep(2 ** attempt)
+            continue
+
+        hint = ""
+        if code in (401, 404):
+            hint = f"（{TOKEN_ENV} 不對：檢查 GitHub Secret 名稱、token 有沒有貼完整、前後有沒有空白）"
+        elif "chat not found" in desc or "initiate" in desc or "blocked" in desc:
+            hint = f"（請先在 Telegram 對這個 bot 按一次「開始」；{CHAT_ENV} 要是你本人的 id）"
+        raise RuntimeError(f"Telegram {method} 失敗：{desc}{hint}")
+
+
+def send(text, keyboard=None):
+    if not DRY:
+        time.sleep(0.4)  # 一輪連發十幾則，別撞到 Telegram 的頻率限制
+    params = {"chat_id": os.environ.get(CHAT_ENV, "0"), "text": text,
+              "parse_mode": "HTML", "disable_web_page_preview": True}
+    if keyboard:
+        params["reply_markup"] = {"inline_keyboard": keyboard}
+    return tg("sendMessage", params)["message_id"]
+
+
+# ----------------------------------------------------------------------
+# 資料
+# ----------------------------------------------------------------------
+def load_json(path, default):
+    if not os.path.exists(path):
+        return default
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save_state(state):
+    if DRY:
+        return
+    with open(STATE_FILE, "w", encoding="utf-8") as f:
+        json.dump(state, f, ensure_ascii=False, indent=1)
+
+
+def source_label(q):
+    """題目上方那一行。不能帶考點：先告訴她「這題考未來完成式」等於先給答案，
+    整題就白出了。考點只在作答後的解析裡出現。"""
+    return f"Part {q['part']} {PART_NAME.get(q['part'], '')}"
+
+
+# ----------------------------------------------------------------------
+# 排程：每幾天一輪，考前自動改成每天
+# ----------------------------------------------------------------------
+def exam_date(cfg):
+    d = cfg.get("exam_date")
+    return datetime.date.fromisoformat(d) if d else None
+
+
+def round_days(cfg, today):
+    """這陣子幾天發一輪。考前 sprint_days 天內自動改成每天。"""
+    exam = exam_date(cfg)
+    if exam and today >= exam - datetime.timedelta(days=cfg.get("sprint_days", 21)):
+        return 1
+    return cfg.get("round_days", 2)
+
+
+def due_today(state, cfg, today):
+    last = state.get("last_sent_date")
+    if not last:
+        return True
+    return (today - datetime.date.fromisoformat(last)).days >= round_days(cfg, today)
+
+
+def days_left(cfg, today):
+    exam = exam_date(cfg)
+    return (exam - today).days if exam else None
+
+
+# ----------------------------------------------------------------------
+# 複習排程
+# ----------------------------------------------------------------------
+def srs_update(state, qid, ok, day):
+    """複習作答後排下一次出現的日子。"""
+    srs = state.setdefault("srs", {})
+    d = datetime.date.fromisoformat(day)
+    if not ok:
+        srs[qid] = {"box": 0, "due": (d + datetime.timedelta(days=SRS_WRONG_DAYS)).isoformat()}
+        return
+    box = srs.get(qid, {}).get("box", 0) + 1
+    # 間隔表用完 = 連續確認夠多次，due 設 None 代表畢業，以後不再排進複習
+    due = None if box > len(SRS_RIGHT_DAYS) else \
+        (d + datetime.timedelta(days=SRS_RIGHT_DAYS[box - 1])).isoformat()
+    srs[qid] = {"box": box, "due": due}
+
+
+def last_seen(state, qid):
+    """這題最後一次出現在聊天室的日期（第一輪發題或複習都算）。"""
+    return max(state.get("reviewed", {}).get(qid, ""),
+               state.get("sent", {}).get(qid, {}).get("date", ""))
+
+
+def due_wrong(state, bank, today):
+    """到期該再練的題，最早到期的在前。還沒發過的題目不算。"""
+    srs, answers, sent = state.get("srs", {}), state.get("answers", {}), state.get("sent", {})
+    out = []
+    for qid, s in sent.items():
+        if qid not in bank:
+            continue
+        if qid in srs:
+            due = srs[qid]["due"]  # None = 已畢業
+        elif qid not in answers or not answers[qid]["ok"]:
+            due = s["date"]  # 第一輪答錯或沒按：還沒進 SRS，直接排隊
+        else:
+            continue  # 第一輪就答對的不排複習
+        if due and due <= today.isoformat():
+            out.append((due, last_seen(state, qid), qid))
+    return [bank[qid] for _, _, qid in sorted(out)]
+
+
+def review_gap(state, qid):
+    """這題距離上次出現要隔幾天才准再出。連續發出去沒人按的，間隔逐次加倍。"""
+    tries = state.get("review_tries", {}).get(qid, 0)
+    return min(SRS_WRONG_DAYS * 2 ** max(tries - 1, 0), REVIEW_BACKOFF_MAX)
+
+
+def pick_review(state, bank, today, n):
+    out = []
+    for q in due_wrong(state, bank, today):
+        gap = datetime.timedelta(days=review_gap(state, q["id"]) - 1)
+        if last_seen(state, q["id"]) < (today - gap).isoformat():
+            out.append(q)
+            if len(out) >= n:
+                break
+    return out
+
+
+def pick_new(state, bank, n):
+    """沒發過的新題。照 seq 出：題庫是刻意排成「幾題 Part 5 ＋一整篇 Part 6／7」交錯的，
+    照 id 排序的話會把 Part 5 全部發完才輪到閱讀，每一輪的題型就不平均了。
+
+    Part 6／7 同一篇文章的題目要一起出，不然只看到孤零零一題沒有上下文。
+    所以以「篇」為單位湊，湊到超過 n 就停（寧可多一兩題也不要把一篇切兩半）。
+    """
+    sent = state.get("sent", {})
+    pool = [q for q in bank.values() if q["id"] not in sent]
+    pool.sort(key=lambda q: (q.get("seq", 0), q["id"]))
+    out, used = [], set()
+    for q in pool:
+        if len(out) >= n:
+            break
+        pid = q.get("passage")
+        if not pid:
+            out.append(q)
+            continue
+        if pid in used:
+            continue
+        used.add(pid)
+        out += [x for x in pool if x.get("passage") == pid]
+    return out
+
+
+def unsent_count(state, bank):
+    sent = state.get("sent", {})
+    return sum(1 for qid in bank if qid not in sent)
+
+
+# ----------------------------------------------------------------------
+# 題目與結果的文字
+# ----------------------------------------------------------------------
+def passage_text(p):
+    head = f"📄 <b>Part {p['part']}　{html.escape(p.get('title', ''))}</b>"
+    return f"{head}\n\n<pre>{html.escape(p['text'])}</pre>"
+
+
+def question_text(q, idx, total, tag="📝 練習"):
+    head = f"{tag} {idx}/{total}｜" if idx else f"{tag.split()[0]} "
+    lines = [f"{head}<i>{source_label(q)}</i>", "", html.escape(q["stem"]), ""]
+    lines += [f"({k}) {html.escape(v)}" for k, v in q["options"].items()]
+    return "\n".join(lines)
+
+
+def result_text(q, choice, tag="📝 練習"):
+    ok = choice == q["answer"]
+    lines = [question_text(q, None, None, tag), "",
+             f"{'✅ 答對' if ok else '❌ 答錯'}：你選 {choice}，正解 <b>{q['answer']}</b>"]
+    if q.get("explain"):
+        tag = f"【{html.escape(q['tag'])}】" if q.get("tag") else ""
+        lines.append(f"💡 {tag}{html.escape(q['explain'])}")
+    if q.get("zh"):
+        lines.append(f"🔤 {html.escape(q['zh'])}")
+    return "\n".join(lines)
+
+
+# ----------------------------------------------------------------------
+# 收作答
+# ----------------------------------------------------------------------
+def probe(state):
+    """只看不收走：按鈕事件到底有沒有進到 Telegram。"""
+    me = tg("getMe", {})
+    print(f"bot = @{me.get('username')}（id={me.get('id')}）")
+    hook = tg("getWebhookInfo", {})
+    print(f"webhook 網址 = {hook.get('url') or '（沒設，正常）'}")
+    print(f"Telegram 說還有 {hook.get('pending_update_count')} 筆更新沒被取走")
+    print(f"state 的 tg_offset = {state.get('tg_offset')}")
+    tail = tg("getUpdates", {"offset": -10, "timeout": 0})
+    print(f"佇列裡列得出 {len(tail)} 筆（最後 10 筆不會被收走）：")
+    for u in tail:
+        cb = u.get("callback_query")
+        what = (f"按鈕 {cb.get('data')}" if cb
+                else "訊息 " + str((u.get("message") or {}).get("text"))[:30])
+        print(f"  update_id={u['update_id']}  {what}")
+    print(f"設定的 {CHAT_ENV} = {os.environ.get(CHAT_ENV)}"
+          "　← 顯示 *** 代表跟上面某個 id 相同（GitHub 會遮蔽 Secret）")
+
+
+def answered_count(state):
+    """作答總筆數。複習題一併算，不然複習期收到的作答會被當成沒進展。"""
+    return len(state.get("answers", {})) + len(state.get("review_answers", {}))
+
+
+def collect(state, bank):
+    """讀按鈕事件與文字訊息，記錄第一次作答，並把結果寫回題目訊息。"""
+    if DRY:
+        return {"catchup": None, "status": False, "wrong": False, "new": 0}
+    off = state.get("tg_offset", 0)
+    off_in = off
+    # 不要設 allowed_updates：沒列到的型別 Telegram 會直接丟掉不給，
+    # 但 pending_update_count 照算，於是變成「說有 N 筆卻一筆也撈不到」的假警報。
+    pending = tg("getWebhookInfo", {}).get("pending_update_count", 0)
+    req = {"catchup": None, "status": False, "wrong": False, "new": 0}
+    got = 0
+    before = answered_count(state)
+    # getUpdates 一次不保證把佇列清空（一口氣按十幾題就會分好幾批回來），要撈到空為止
+    for _ in range(COLLECT_ROUNDS):
+        updates = tg("getUpdates", {"offset": off, "timeout": 0, "limit": 100})
+        if not updates and pending and not got and off:
+            print(f"Telegram 說有 {pending} 筆待收，但 offset={off} 撈不到 → offset 壞掉，改從頭收")
+            off = 0
+            continue
+        if not updates:
+            break
+        got += len(updates)
+        handle(state, updates, bank, req)
+        off = updates[-1]["update_id"] + 1
+    req["new"] = answered_count(state) - before
+    print(f"收到 {got} 筆更新、新增 {req['new']} 筆作答"
+          f"（offset={off_in}，Telegram 說待收 {pending}）")
+    if got or pending:
+        state["last_collect"] = {
+            "at": datetime.datetime.now(TW).strftime("%Y-%m-%d %H:%M"),
+            "pending": pending, "got": got, "offset_in": off_in}
+    miss = sum(1 for qid in state.get("sent", {}) if qid not in state.get("answers", {}))
+    print(f"目前已發 {len(state.get('sent', {}))} 題、已答 {len(state.get('answers', {}))} 題"
+          f"、還沒作答 {miss} 題")
+    return req
+
+
+def seed_msgs(state):
+    """把既有的 sent 補進對照表，讓「回覆作答」對以前發過的題目也有效。"""
+    msgs = state.setdefault("msgs", {})
+    for qid, s in state.get("sent", {}).items():
+        if s.get("msg") and str(s["msg"]) not in msgs:
+            msgs[str(s["msg"])] = qid
+    trim_msgs(msgs)
+
+
+def trim_msgs(msgs):
+    if len(msgs) > MSGS_KEEP:
+        for old in sorted(msgs, key=int)[:len(msgs) - MSGS_KEEP]:
+            del msgs[old]
+
+
+def remember_msg(state, mid, qid):
+    """記住「哪則訊息是哪一題」，讓回覆那則訊息就能作答。"""
+    msgs = state.setdefault("msgs", {})
+    msgs[str(mid)] = qid
+    trim_msgs(msgs)
+
+
+def record_answer(state, q, choice, review, message_id):
+    """記一筆作答，回傳「是不是第一次」。按鈕和「回覆題目打字母」共用這一條路。"""
+    qid = q["id"]
+    answers = state.setdefault("answers", {})
+    ok = choice == q["answer"]
+    # 記收到的時間，不要用訊息自己的 date（那是題目發出去的時間）。
+    # 補答幾天前的舊題時，用訊息時間會把作答記成那一天，複習排程會直接歪掉。
+    now = datetime.datetime.now(TW).isoformat(timespec="seconds")
+    if review:
+        # 複習題：同一題會重複出現，所以用「題號@訊息編號」各自計一次
+        key = f"{qid}@{message_id}"
+        reviews = state.setdefault("review_answers", {})
+        first = key not in reviews
+        if first:
+            reviews[key] = {"choice": choice, "ok": ok, "at": now}
+            if qid not in answers:  # 第一輪沒按、這次才補按的
+                answers[qid] = {"choice": choice, "ok": ok, "at": now}
+            elif ok and not answers[qid]["ok"]:
+                answers[qid]["fixed"] = now  # 以前錯、複習答對
+            srs_update(state, qid, ok, now[:10])
+            state.get("review_tries", {}).pop(qid, None)  # 有人答了，間隔歸零
+    else:
+        first = qid not in answers
+        if first:
+            answers[qid] = {"choice": choice, "ok": ok, "at": now}
+            state.get("review_tries", {}).pop(qid, None)
+    return first
+
+
+def write_result(q, choice, chat_id, message_id, review):
+    """把對錯和解析寫回那則題目訊息。"""
+    try:
+        tg("editMessageText", {
+            "chat_id": chat_id, "message_id": message_id,
+            "text": result_text(q, choice, "🔁 複習" if review else "📝 練習"),
+            "parse_mode": "HTML"})
+    except RuntimeError as e:
+        print("更新訊息失敗：", e)
+
+
+def answer_by_reply(state, bank, msg):
+    """回覆某則題目訊息、內容是一個選項字母 → 當成那一題的作答。
+
+    按鈕事件會被 Telegram 丟掉（按完超過一兩分鐘才收件就收不到了），
+    文字訊息不會：它會在伺服器上留 24 小時。所以左滑回覆打一個字母，
+    是目前唯一保證不漏的作答方式。
+    """
+    target = str(msg["reply_to_message"]["message_id"])
+    qid = state.get("msgs", {}).get(target)
+    if not qid or qid not in bank:
+        return False
+    q = bank[qid]
+    choice = re.sub(r"[^A-Za-z]", "", msg.get("text") or "").upper()
+    if choice not in q["options"]:
+        send(f"「{html.escape((msg.get('text') or '')[:20])}」不是這題的選項，"
+             f"這題可以回 {'／'.join(sorted(q['options']))}。")
+        return True
+    # 第一輪的題目，sent 裡記的就是那則訊息；對不上代表是複習／補答發的那一則
+    review = str(state.get("sent", {}).get(qid, {}).get("msg")) != target
+    first = record_answer(state, q, choice, review, target)
+    print(f"  {qid} 回覆 {choice}｜{'複習' if review else '第一輪'}"
+          f"｜{'新紀錄' if first else '之前已作答'}")
+    if first:
+        write_result(q, choice, msg["chat"]["id"], int(target), review)
+    return True
+
+
+def handle(state, updates, bank, req):
+    """處理一批更新。聊天室裡打的指令記到 req 裡，由 main 決定怎麼回應。"""
+    for u in updates:
+        state["tg_offset"] = u["update_id"] + 1
+        msg = u.get("message")
+        if msg:
+            text = (msg.get("text") or "").strip()
+            if str(msg.get("chat", {}).get("id")) != os.environ[CHAT_ENV]:
+                continue
+            if msg.get("reply_to_message") and answer_by_reply(state, bank, msg):
+                continue
+            # 用前綴比對：中文輸入法常打出全形空白，也有人直接寫「補答12/15」
+            word = next((w for w in CATCHUP_WORDS if text.lower().startswith(w)), None)
+            if word:
+                req["catchup"] = text[len(word):].strip()
+                print(f"  收到「{text}」→ 這次執行會補發"
+                      + (f"{req['catchup']} 的題目" if req["catchup"] else "沒作答的題目"))
+            elif text.lower() in STATUS_WORDS:
+                req["status"] = True
+                print(f"  收到「{text}」→ 回報目前進度")
+            elif text.lower() in WRONG_WORDS:
+                req["wrong"] = True
+                print(f"  收到「{text}」→ 列出錯題本")
+            continue
+        cb = u.get("callback_query")
+        if not cb:
+            print(f"  略過 update {u['update_id']}：型別 "
+                  + "、".join(k for k in u if k != "update_id"))
+            continue
+        # CHAT_ENV 是「聊天室」id；私訊時它等於按的人 id，但群組裡不是。兩個都比。
+        who = str(cb.get("from", {}).get("id"))
+        chat = str((cb.get("message") or {}).get("chat", {}).get("id"))
+        if os.environ[CHAT_ENV] not in (who, chat):
+            print(f"  略過 update {u['update_id']}：按的人/聊天室都不是設定的 {CHAT_ENV}")
+            continue
+        kind, qid, choice = (cb.get("data", "").split(":") + ["", "", ""])[:3]
+        if kind not in ("a", "r") or qid not in bank:
+            print(f"  略過 update {u['update_id']}：認不得的按鈕內容 {cb.get('data')!r}")
+            continue
+        q = bank[qid]
+        review = kind == "r"
+        first = record_answer(state, q, choice, review, cb["message"]["message_id"])
+        print(f"  {qid} 選 {choice}｜{'複習' if review else '第一輪'}"
+              f"｜{'新紀錄' if first else '之前已作答'}")
+        try:  # 按鈕事件太舊就不能回覆了，沒關係
+            tg("answerCallbackQuery", {"callback_query_id": cb["id"],
+                                       "text": "已記錄" if first else "這題已經作答過了"})
+        except RuntimeError:
+            pass
+        if first:
+            write_result(q, choice, cb["message"]["chat"]["id"],
+                         cb["message"]["message_id"], review)
+
+
+# ----------------------------------------------------------------------
+# 出題
+# ----------------------------------------------------------------------
+def send_questions(state, qs, passages, today, review=False, tag=None, count_try=True):
+    """發一批題目。複習題用 r: 按鈕（每則訊息各自計分），第一輪用 a:（每題只算一次）。
+
+    Part 6／7 的題目要先把文章發出去，同一篇只發一次。
+    """
+    if not qs:
+        return
+    tag = tag or ("🔁 複習" if review else "📝 練習")
+    name = tag.split()[1]
+    qs = sorted(qs, key=lambda q: (q.get("passage") or "", q["id"]))  # 同一篇的排在一起
+    shown = set()
+    for i, q in enumerate(qs, 1):
+        pid = q.get("passage")
+        if pid and pid not in shown:
+            shown.add(pid)
+            if pid in passages:
+                send(passage_text(passages[pid]))
+            else:
+                print(f"  ⚠️ {q['id']} 找不到文章 {pid}")
+        keyboard = [[{"text": k, "callback_data": f"{'r' if review else 'a'}:{q['id']}:{k}"}
+                     for k in q["options"]]]
+        # 按鈕方便，但 Telegram 會把沒及時回應的按鈕事件丟掉（每小時才收一次件）。
+        # 回覆這則訊息打字母是文字訊息，留 24 小時不會掉。
+        text = question_text(q, i, len(qs), tag) + \
+            f"\n\n答案：<tg-spoiler>{q['answer']}</tg-spoiler>（先作答再看）" \
+            f"\n<i>按鈕沒反應的話，左滑回覆這則訊息打 {'／'.join(sorted(q['options']))} 也可以</i>"
+        mid = send(text, keyboard)
+        remember_msg(state, mid, q["id"])
+        if review:
+            state.setdefault("reviewed", {})[q["id"]] = today.isoformat()
+            if count_try:  # 排程發出去的才計次，補答是他自己要的不算
+                tries = state.setdefault("review_tries", {})
+                tries[q["id"]] = tries.get(q["id"], 0) + 1
+        else:
+            state.setdefault("sent", {})[q["id"]] = {"date": today.isoformat(), "msg": mid}
+        if name == "練習":
+            print(f"  發出 {q['id']}（{source_label(q)}）")
+
+
+def stats_line(state, bank, today, cfg):
+    answers = state.get("answers", {})
+    sent = state.get("sent", {})
+    last = state.get("last_sent_date")
+    lines = []
+    if last:
+        prev = [qid for qid, s in sent.items() if s["date"] == last]
+        done = [qid for qid in prev if qid in answers]
+        right = sum(answers[qid]["ok"] for qid in done)
+        line = f"上一輪 {len(prev)} 題：答 {len(done)} 題、對 {right} 題"
+        if len(done) < len(prev):
+            line += f"（還有 {len(prev) - len(done)} 題沒按）"
+        lines.append(line)
+    miss = [qid for qid in sent if qid in bank and qid not in answers]
+    if miss:
+        lines.append(f"📩 累積 {len(miss)} 題沒作答　→ 在這裡打「補答」就重發給你")
+    if answers:
+        right = sum(a["ok"] for a in answers.values())
+        lines.append(f"累計答對 {right}/{len(answers)}（{right * 100 // len(answers)}%）")
+        # 多益閱讀換算：答對率對應的大概分數帶，給個手感就好，不是正式換算表
+        lines.append(f"　（閱讀答對率 {right * 100 // len(answers)}% ≒ {score_hint(right, len(answers))}）")
+    rev = state.get("review_answers", {})
+    if rev:
+        right = sum(a["ok"] for a in rev.values())
+        lines.append(f"複習作答 {len(rev)} 題、答對 {right}（{right * 100 // len(rev)}%）")
+    waiting = sum(1 for q in due_wrong(state, bank, today + datetime.timedelta(days=60))
+                  if q["id"] in answers)
+    if waiting:
+        lines.append(f"錯題待練 {waiting} 題")
+    lines.append(f"題庫進度 {len(sent)}/{len(bank)}")
+    left = days_left(cfg, today)
+    if left is not None:
+        lines.append(f"距離考試還有 {left} 天" if left >= 0 else "（考試日期已過，記得更新 config）")
+    return "\n".join(lines)
+
+
+def score_hint(right, total):
+    """答對率 → 多益閱讀分數帶的粗略對應。只給手感，不是官方換算。"""
+    if total < 10:
+        return "題數還太少，看不出來"
+    pct = right * 100 // total
+    for cut, band in ((95, "閱讀 480 以上"), (90, "閱讀 440～480"), (85, "閱讀 400～440"),
+                      (75, "閱讀 350～400"), (65, "閱讀 300～350"), (0, "閱讀 300 以下")):
+        if pct >= cut:
+            return band
+    return ""
+
+
+def by_part(bank, qids):
+    c = collections.Counter(bank[qid]["part"] for qid in qids if qid in bank)
+    return "、".join(f"Part {p} {n} 題" for p, n in sorted(c.items()))
+
+
+def weak_tags(state, bank, n=5):
+    """錯最多的考點，用來決定下一批題目要補什麼。"""
+    wrong = collections.Counter()
+    seen = collections.Counter()
+    for qid, a in state.get("answers", {}).items():
+        q = bank.get(qid)
+        if not q or not q.get("tag"):
+            continue
+        seen[q["tag"]] += 1
+        if not a["ok"]:
+            wrong[q["tag"]] += 1
+    out = [(w, seen[t], t) for t, w in wrong.items() if seen[t] >= 2]
+    out.sort(reverse=True)
+    return [f"{t} 錯 {w}/{s}" for w, s, t in out[:n]]
+
+
+def status_text(state, bank, today, cfg):
+    """在聊天室打「進度」時回的內容。"""
+    sent, answers = state.get("sent", {}), state.get("answers", {})
+    miss = [qid for qid in sent if qid in bank and qid not in answers]
+    lines = ["📊 <b>多益進度</b>", stats_line(state, bank, today, cfg)]
+    weak = weak_tags(state, bank)
+    if weak:
+        lines.append("\n最常錯的考點：\n　" + "\n　".join(weak) + "\n（打「錯題」看完整錯題本）")
+    if miss:
+        by = collections.Counter(sent[qid]["date"] for qid in miss)
+        lines.append("\n還沒作答的：")
+        lines += [f"　{d[5:].replace('-', '/')}　{n} 題" for d, n in sorted(by.items())]
+        lines.append("\n打「補答」重發昨天以前的，或「補答 12/26」指定某一天。")
+    else:
+        lines.append("\n✅ 發出去的題目全部都作答過了。")
+    nxt = state.get("last_sent_date")
+    if nxt:
+        d = datetime.date.fromisoformat(nxt) + datetime.timedelta(days=round_days(cfg, today))
+        lines.append(f"下一輪：{d.month}/{d.day}" + ("（考前衝刺，改成每天）" if round_days(cfg, today) == 1 else ""))
+    return "\n".join(lines)
+
+
+def wrong_text(state, bank):
+    """在聊天室打「錯題」時回的內容：到目前為止答錯過的題，照考點分組。
+
+    錯過的題本來就會照間隔自動回鍋（SRS），這份清單是給她「想一次看完弱點在哪」用的，
+    不會改變複習排程。複習時已經改對的會標起來，但仍然留著——同一個考點錯過一次，
+    下次換個包裝還是容易再錯。
+    """
+    answers = state.get("answers", {})
+    wrong = [(qid, a) for qid, a in answers.items() if not a["ok"] and qid in bank]
+    if not wrong:
+        return "✅ 目前還沒有答錯的題目。" if answers else "還沒有作答紀錄。"
+    by_tag = collections.defaultdict(list)
+    for qid, a in wrong:
+        by_tag[bank[qid].get("tag") or "其他"].append((qid, a))
+    lines = [f"📕 <b>錯題本</b>　共 {len(wrong)} 題"]
+    for tag, items in sorted(by_tag.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        lines.append(f"\n<b>{html.escape(tag)}</b>（{len(items)} 題）")
+        for qid, a in sorted(items):
+            q = bank[qid]
+            stem = re.sub(r"\s+", " ", q["stem"]).strip()
+            if len(stem) > 58:
+                stem = stem[:58] + "…"
+            fixed = "　<i>複習已改對</i>" if a.get("fixed") else ""
+            lines.append(f"　· {html.escape(stem)}\n　　你選 {a['choice']}，"
+                         f"正解 <b>{q['answer']}</b>{fixed}")
+    lines.append("\n這些題會自己照間隔回鍋，不用特地重做。想現在就再練一次就打「補答」。")
+    return "\n".join(lines)
+
+
+def progress_note(state, bank, today):
+    """剛收到新作答的那一輪才叫：這輪的題沒按完就提醒，按完就報成績。回 None 代表不用發。"""
+    sent, answers = state.get("sent", {}), state.get("answers", {})
+    last = state.get("last_sent_date")
+    if not last:
+        return None
+    todays = [qid for qid in sent if qid in bank and sent[qid]["date"] == last]
+    done = [qid for qid in todays if qid in answers]
+    if not done:
+        return None
+    # 補答舊題也會讓 collect 收到新作答，但這輪的進度沒變，不要重複報一樣的話
+    seen = state.get("progress_note", {})
+    if seen.get("date") == last and seen.get("done", 0) >= len(done):
+        return None
+    state["progress_note"] = {"date": last, "done": len(done)}
+    right = sum(answers[qid]["ok"] for qid in done)
+    left = len(todays) - len(done)
+    if not left:
+        return (f"✅ 這一輪 {len(todays)} 題全部答完，答對 {right}/{len(done)}。\n"
+                f"錯的會照間隔複習再出一次，不用自己記。")
+    return (f"📬 這一輪 {len(todays)} 題，已答 {len(done)}、<b>還有 {left} 題沒按</b>，"
+            f"答對 {right}/{len(done)}。\n"
+            f"沒進來的那幾題，<b>左滑回覆那則題目、打一個字母</b>就行（按鈕常常會掉，"
+            f"回覆不會）。題目要等下一輪收件才變成解析，當下沒反應是正常的。")
+
+
+def parse_day(text, today):
+    """把「12/15」「12-15」「1215」「2026-12-15」轉成日期；認不得回 None。"""
+    t = re.sub(r"[\s\u3000]", "", text)
+    t = re.sub(r"[年月.\-]", "/", t.strip()).replace("日", "").strip("/")
+    m = re.fullmatch(r"(?:(\d{4})/)?(\d{1,2})/(\d{1,2})", t)
+    if m:
+        year, mon, day = m.group(1), int(m.group(2)), int(m.group(3))
+    elif re.fullmatch(r"\d{4}", t):
+        year, mon, day = None, int(t[:2]), int(t[2:])
+    else:
+        return None
+    try:
+        if year:
+            return datetime.date(int(year), mon, day)
+        d = datetime.date(today.year, mon, day)
+        return d if d <= today else datetime.date(today.year - 1, mon, day)  # 一月補去年十二月
+    except ValueError:
+        return None
+
+
+def send_catchup(state, bank, passages, today, want=""):
+    """把還沒作答的題目用新訊息重發一遍。重發的按鈕一定有效。"""
+    day = parse_day(want, today) if want else None
+    if want and day is None:
+        send(f"看不懂「{html.escape(want[:20])}」是哪一天。"
+             f"打「補答」補昨天以前的，或「補答 12/26」只補那一天的。")
+        return
+    sent, answers = state.get("sent", {}), state.get("answers", {})
+    miss = [qid for qid in sent if qid in bank and qid not in answers]
+    if day:
+        old = [qid for qid in miss if sent[qid]["date"] == day.isoformat()]
+        if not old:
+            total = sum(1 for qid in sent if sent[qid]["date"] == day.isoformat())
+            send(f"{day.month}/{day.day} 那天發的 {total} 題都作答過了，沒有要補的。"
+                 if total else f"{day.month}/{day.day} 那天沒發過題目。")
+            return
+    else:
+        fresh = (today - datetime.timedelta(days=CATCHUP_SKIP_DAYS)).isoformat()
+        old = [qid for qid in miss if sent[qid]["date"] < fresh]
+    if not old:
+        send("✅ 沒有需要補發的題目。" +
+             (f"\n（還有 {len(miss)} 題沒作答，但都是今天發的，直接按原訊息的按鈕就行）"
+              if miss else ""))
+        return
+    old.sort(key=lambda qid: sent[qid]["date"], reverse=True)  # 新的先補，印象比較深
+    qs = [bank[qid] for qid in old[:CATCHUP_MAX]]
+    left = len(old) - len(qs)
+    when = f"{day.month}/{day.day} 那天有" if day else "有"
+    head = f"📩 <b>補答</b>：{when} {len(old)} 題沒作答，先重發 {len(qs)} 題（新訊息的按鈕才有效）。"
+    if left:
+        head += f"\n剩下 {left} 題，再補答一次就會接著發。"
+    send(head)
+    send_questions(state, qs, passages, today, review=True, tag="📩 補答", count_try=False)
+
+
+def send_round(state, bank, passages, today, cfg):
+    """發一輪題目。"""
+    n_new = cfg.get("new_per_round", 8)
+    n_rev = cfg.get("review_per_round", 4)
+    review = pick_review(state, bank, today, n_rev)
+    new = pick_new(state, bank, n_new)
+    if not new and not review:
+        if state.get("empty_notified") != today.isoformat():
+            send("📭 新題發完了，複習題也清空了。\n請 Claude 補下一批題目。")
+            state["empty_notified"] = today.isoformat()
+        print("沒題目可發")
+        return False
+
+    state["round_no"] = state.get("round_no", 0) + 1
+    left = unsent_count(state, bank) - len(new)
+    head = [f"🎧 <b>多益閱讀　第 {state['round_no']} 輪</b>"]
+    bits = [f"新題 {len(new)} 題"] if new else []
+    bits += [f"複習 {len(review)} 題"] if review else []
+    head.append("今天：" + "＋".join(bits))
+    if new:
+        head.append(by_part(bank, [q["id"] for q in new]))
+    send("\n".join(head) + "\n━━━━━━━━━━\n" + stats_line(state, bank, today, cfg))
+
+    send_questions(state, new, passages, today)
+    send_questions(state, review, passages, today, review=True)
+
+    # 題庫見底前先喊，不要等到發不出來那天才說
+    rounds_left = left // max(n_new, 1)
+    if rounds_left < LOW_STOCK:
+        send(f"⚠️ 沒發過的新題只剩 {left} 題（約 {rounds_left} 輪），記得請 Claude 補題。")
+
+    state["last_sent_date"] = today.isoformat()
+    return True
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    if not DRY:
+        for key in (TOKEN_ENV, CHAT_ENV):
+            os.environ[key] = os.environ.get(key, "").strip()
+            if not os.environ[key]:
+                sys.exit(f"缺少 {key}：請到 GitHub repo → Settings → Secrets and variables "
+                         f"→ Actions → Repository secrets 新增 {key}")
+    now = datetime.datetime.now(TW)
+    today = now.date()
+    state = load_json(STATE_FILE, {})
+    cfg = load_json(CONFIG_FILE, {})
+    bank = {q["id"]: q for q in load_json(QUESTIONS_FILE, [])}
+    passages = {p["id"]: p for p in load_json(PASSAGES_FILE, [])}
+
+    try:
+        if "--probe" in sys.argv:
+            probe(state)
+            return
+        seed_msgs(state)
+        req = collect(state, bank)
+        if req["status"]:
+            send(status_text(state, bank, today, cfg))
+        if req["wrong"]:
+            send(wrong_text(state, bank))
+        if not req["status"] and not req["wrong"] and req["new"]:
+            # 剛按完東西的那一輪才回報；打過「進度」就不要再重複一次
+            note = progress_note(state, bank, today)
+            if note:
+                send(note)
+        want = req["catchup"]
+        if "--catchup" in sys.argv:  # 命令列的 --catchup [日期] 優先
+            i = sys.argv.index("--catchup") + 1
+            want = sys.argv[i] if i < len(sys.argv) and not sys.argv[i].startswith("-") else ""
+        if want is not None:
+            send_catchup(state, bank, passages, today, want)
+            return
+        if req["status"] or req["wrong"] or "--collect" in sys.argv:
+            return
+        if "--force" not in sys.argv:
+            if not due_today(state, cfg, today):
+                nxt = datetime.date.fromisoformat(state["last_sent_date"]) + \
+                    datetime.timedelta(days=round_days(cfg, today))
+                print(f"還沒到下一輪（{nxt}），今天不發")
+                return
+            if not (SEND_FROM_HOUR <= now.hour < SEND_TO_HOUR):
+                print(f"現在 {now:%H:%M}，還沒到發題時段（{SEND_FROM_HOUR}:00 以後）")
+                return
+        send_round(state, bank, passages, today, cfg)
+    finally:
+        save_state(state)
+
+
+if __name__ == "__main__":
+    main()
