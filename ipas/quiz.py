@@ -573,7 +573,8 @@ def progress_note(state, bank, today):
         return f"✅ 今天 {len(todays)} 題全部答完，答對 {right}/{len(done)}。"
     return (f"📬 今天 {len(todays)} 題，已答 {len(done)}、<b>還有 {left} 題沒按</b>，"
             f"答對 {right}/{len(done)}。\n"
-            f"按鈕按下去如果題目沒變成解析，就是那一下沒送出去，再按一次就好。")
+            f"沒按到的那幾題往上滑再按一次。（按下去當場不會變成解析，要等下一輪收件才會，"
+            f"所以按的當下沒反應是正常的，不代表沒收到。）")
 
 
 def parse_day(text, today):
