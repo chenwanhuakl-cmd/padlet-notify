@@ -9,12 +9,12 @@
   "11": "P6-0001-3",
   "12": "P6-0001-4"
  },
- "tg_offset": 987213364,
+ "tg_offset": 987213366,
  "last_collect": {
-  "at": "2026-12-24 17:24",
-  "pending": 17,
-  "got": 8,
-  "offset_in": 987213346
+  "at": "2026-12-24 17:58",
+  "pending": 2,
+  "got": 2,
+  "offset_in": 987213364
  },
  "round_no": 1,
  "sent": {
@@ -97,5 +97,17 @@
  "progress_note": {
   "date": "2026-12-24",
   "done": 8
+ },
+ "pmsgs": {},
+ "vocab": {
+  "campaign": {
+   "first": "2026-12-24",
+   "count": 1,
+   "from": [
+    "P5-0001"
+   ],
+   "context": "The marketing team's ------- to the new campaign has been overwhelmingly positive.",
+   "done": []
+  }
  }
 }
