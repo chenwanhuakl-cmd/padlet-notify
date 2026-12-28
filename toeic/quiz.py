@@ -80,6 +80,14 @@ STOPWORDS = {
 MIN_WORD = 2     # 幾個字母以上才算一個單字
 VOCAB_MAX = 12   # 一則訊息最多記幾個，貼到整段文章時擋一下
 MSGS_KEEP = 800  # 「訊息編號 → 題號」對照表留幾筆
+# 全形數字字母轉半形：中文輸入法很容易打出「１Ａ ２Ｃ」
+FULLWIDTH = str.maketrans({chr(0xFF10 + i): str(i) for i in range(10)}
+                          | {chr(0xFF21 + i): chr(65 + i) for i in range(26)}
+                          | {chr(0xFF41 + i): chr(97 + i) for i in range(26)}
+                          | {"\u3000": " "})
+# 「1A 2C 3D」一次回完整批：左滑回覆一題，畫面就跳到最底，
+# 題目一多就要一直往上滑找下一題。
+BULK_RE = re.compile(r"(\d{1,3})\s*[.、,，:：\-]?\s*([A-Za-z])")
 TG_TRIES = 4     # Telegram 連不上時重試幾次（GitHub runner 偶發 connection reset）
 LOW_STOCK = 3    # 沒發過的新題剩不到幾輪的量時，提醒補題
 
@@ -302,8 +310,13 @@ def passage_text(p):
     return f"{head}\n\n<pre>{html.escape(p['text'])}</pre>"
 
 
-def question_text(q, idx, total, tag="📝 練習"):
-    head = f"{tag} {idx}/{total}｜" if idx else f"{tag.split()[0]} "
+def question_text(q, idx, total, tag="📝 練習", no=None):
+    if no:            # 有流水號就只印流水號，兩套編號並存只會讓人對錯題
+        head = f"{tag} <b>第 {no} 題</b>｜"
+    elif idx:
+        head = f"{tag} {idx}/{total}｜"
+    else:
+        head = f"{tag.split()[0]} "
     lines = [f"{head}<i>{source_label(q)}</i>", "", html.escape(q["stem"]), ""]
     lines += [f"({k}) {html.escape(v)}" for k, v in q["options"].items()]
     return "\n".join(lines)
@@ -401,6 +414,99 @@ def trim_msgs(msgs):
     if len(msgs) > MSGS_KEEP:
         for old in sorted(msgs, key=int)[:len(msgs) - MSGS_KEEP]:
             del msgs[old]
+
+
+_NEW_BATCH = []   # start_numbering 按下的旗標，第一題真的發出去才生效
+
+
+def start_numbering(state):
+    """宣告「接下來是新的一批」。真正清空要等到第一題發出去。
+
+    先清的話，沒題目可發的那一天（課表寫完了、複習題也清空）會把上一批的
+    編號一起清掉，他就不能再用「1A 2C」回上一批剩下的題了。
+    """
+    _NEW_BATCH.append(True)
+
+
+def num_map(state):
+    return state.get("nums", {}).get("q", {})
+
+
+def next_no(state):
+    return 1 if _NEW_BATCH else len(num_map(state)) + 1
+
+
+def keep_num(state, n, qid, mid, review):
+    if _NEW_BATCH:
+        _NEW_BATCH.clear()
+        # 包一層 at：發題和收作答的 job 可能同時在跑，合併 state 時要分得出
+        # 哪一批比較新，不然「第 5 題」會指到上一批那一題。
+        state["nums"] = {"at": datetime.datetime.now(TW).isoformat(timespec="seconds"),
+                         "q": {}}
+    state.setdefault("nums", {"at": "", "q": {}}).setdefault("q", {})[str(n)] = {
+        "qid": qid, "msg": mid, "review": review}
+
+
+def parse_bulk(text):
+    """把「1A 2C 3D」拆成 [(題號, 選項)]。空格／逗號／句點／換行／全形都可以分隔。"""
+    return [(int(n), v.upper()) for n, v in BULK_RE.findall(text.translate(FULLWIDTH))]
+
+
+def answer_bulk(state, bank, msg, pairs):
+    """一則訊息回完整批。答錯的直接在回覆裡列出正解，才不用再往上滑。"""
+    nums = num_map(state)
+    right, wrong, again, bad, miss = [], [], [], [], []
+    seen = set()
+    for n, choice in pairs:
+        if n in seen:      # 同一題寫兩次，以第一次為準
+            continue
+        seen.add(n)
+        slot = nums.get(str(n))
+        if not slot or slot["qid"] not in bank:
+            miss.append(n)
+            continue
+        q = bank[slot["qid"]]
+        if choice not in q["options"]:
+            bad.append((n, choice))
+            continue
+        if not record_answer(state, q, choice, slot["review"], slot["msg"]):
+            again.append(n)
+            continue
+        write_result(q, choice, msg["chat"]["id"], slot["msg"], slot["review"])
+        (right if choice == q["answer"] else wrong).append((n, choice, q))
+        print(f"  第 {n} 題 {slot['qid']} 選 {choice}")
+
+    done = len(right) + len(wrong)
+    lines = [f"📥 收到 {done} 題" + (f"，答對 <b>{len(right)}</b>／答錯 {len(wrong)}" if done else "")]
+    for n, choice, q in wrong:
+        lines.append(f"\n❌ <b>第 {n} 題</b>　你選 {choice}，正解 <b>{q['answer']}</b>")
+        tag = f"【{html.escape(q['tag'])}】" if q.get("tag") else ""
+        exp = q.get("explain") or f"（{q['answer']}）{q['options'][q['answer']]}"
+        lines.append("　💡 " + tag + html.escape(exp[:160]) + ("…" if len(exp) > 160 else ""))
+    if wrong:
+        lines.append("\n完整解析已經填回上面那幾則題目。")
+    if again:
+        lines.append(f"\n（第 {'、'.join(map(str, again))} 題之前就作答過了，這次不覆蓋）")
+    if bad:
+        lines.append("\n（看不懂："
+                     + "、".join(f"第 {n} 題寫「{html.escape(v[:4])}」" for n, v in bad) + "）")
+    if miss:
+        lines.append(f"\n（沒有第 {'、'.join(map(str, miss))} 題。編號是最近一批發給你的那些）")
+    left = [n for n in nums if nums[n]["qid"] not in state.get("answers", {})]
+    if left:
+        lines.append(f"\n這一批還有 {len(left)} 題沒答：第 "
+                     + "、".join(sorted(left, key=int)) + " 題")
+    send("\n".join(lines))
+
+
+def bulk_hint(state):
+    n = len(num_map(state))
+    return (f"✍️ <b>這一輪 {n} 題</b>（第 1～{n} 題）\n\n"
+            f"<b>可以一次回完</b>：全部看完之後直接傳一則訊息（不用左滑）\n"
+            f"<code>1A 2C 3D …</code>\n"
+            f"空格、逗號、換行都可以分隔，順序不拘，只回其中幾題也沒關係。\n\n"
+            f"<i>一題一題來也行：左滑回覆那則題目打一個字母。"
+            f"回覆題目或文章打英文單字則是記生字，兩者不衝突。</i>")
 
 
 def remember_msg(state, mid, qid):
@@ -714,6 +820,11 @@ def handle(state, updates, bank, passages, glossary, req):
                 if drop:
                     req["drop"] = text[len(drop):].strip()
                     print(f"  收到「{text}」→ 刪生字")
+                else:
+                    pairs = parse_bulk(text)
+                    if pairs and num_map(state):
+                        print(f"  收到整批作答 {pairs}")
+                        answer_bulk(state, bank, msg, pairs)
             continue
         cb = u.get("callback_query")
         if not cb:
@@ -771,11 +882,14 @@ def send_questions(state, qs, passages, today, review=False, tag=None, count_try
                      for k in q["options"]]]
         # 按鈕方便，但 Telegram 會把沒及時回應的按鈕事件丟掉（每小時才收一次件）。
         # 回覆這則訊息打字母是文字訊息，留 24 小時不會掉。
-        text = question_text(q, i, len(qs), tag) + \
+        no = next_no(state)
+        text = question_text(q, i, len(qs), tag, no) + \
             f"\n\n答案：<tg-spoiler>{q['answer']}</tg-spoiler>（先作答再看）" \
-            f"\n<i>按鈕沒反應的話，左滑回覆這則訊息打 {'／'.join(sorted(q['options']))} 也可以</i>"
+            f"\n<i>要單獨回這題：左滑回覆打 {'／'.join(sorted(q['options']))}；" \
+            f"也可以最後一則訊息打「{no}{sorted(q['options'])[0]}」一次回完</i>"
         mid = send(text, keyboard)
         remember_msg(state, mid, q["id"])
+        keep_num(state, no, q["id"], mid, review)
         if review:
             state.setdefault("reviewed", {})[q["id"]] = today.isoformat()
             if count_try:  # 排程發出去的才計次，補答是他自己要的不算
@@ -1075,7 +1189,11 @@ def main():
             i = sys.argv.index("--catchup") + 1
             want = sys.argv[i] if i < len(sys.argv) and not sys.argv[i].startswith("-") else ""
         if want is not None:
+            start_numbering(state)
             send_catchup(state, bank, passages, today, want)
+            if num_map(state):
+                send(f"補發的這 {len(num_map(state))} 題一樣可以一次回完："
+                     f"<code>1A 2C 3D</code>（編號看每題開頭）。")
             return
         if asked or "--collect" in sys.argv:
             return
@@ -1088,7 +1206,9 @@ def main():
             if not (SEND_FROM_HOUR <= now.hour < SEND_TO_HOUR):
                 print(f"現在 {now:%H:%M}，還沒到發題時段（{SEND_FROM_HOUR}:00 以後）")
                 return
-        send_round(state, bank, passages, today, cfg)
+        start_numbering(state)
+        if send_round(state, bank, passages, today, cfg) and num_map(state):
+            send(bulk_hint(state))
     finally:
         save_state(state)
 

@@ -36,6 +36,10 @@ def merge(a, b, path=()):
             return a if a.get("box", 0) >= b.get("box", 0) else b
         if path == ("last_collect",):
             return a if a.get("at", "") >= b.get("at", "") else b
+        if path == ("nums",):
+            # 整批題目的流水號。逐欄位合併會把上一批的號碼留在這一批裡，
+            # 「第 5 題」就會指到上一輪那題。整筆取發得比較晚的那一批。
+            return max((a, b), key=lambda x: x.get("at", ""))
         if path == ("progress_note",):
             # date 和 done 綁在一起：逐欄位取大的會把昨天的題數配上今天的日期，
             # 今天就要答超過那個數字才會再回報進度。整筆取日期新的（同日取多的）。
