@@ -41,6 +41,9 @@ CALENDAR_URL = "https://cdn.jsdelivr.net/gh/ruyut/TaiwanCalendar/data/{year}.jso
 # 貼文 id 的算法跟著資料來源走。換來源時改這個字串，舊 state 會重新建檔、
 # 不會把整本聯絡簿當成新貼文發一遍。
 SOURCE = "padlet-api"
+# 雜湊算法的版本。改算法時 +1：舊的雜湊整張對不上，這一輪要默默換掉，
+# 不能當成「老師改了貼文」發一輪通知。
+DIGEST_VERSION = 2
 WISHES_RE = re.compile(r'id="wishes-preload"[^>]*href="([^"]+)"')
 MAX_PAGES = 20
 
@@ -115,8 +118,21 @@ def load_items(padlet_url):
     return items
 
 
+def stable_image(url):
+    """附件網址的 ?expiry_token=... 是會過期換新的簽章，不是內容的一部分。
+
+    12/28 就是這樣一次發了九則舊通知：全班 88 則貼文裡剛好 9 則有附圖，
+    padlet 同時換掉那 9 個 token，整排雜湊就全變了，看起來像老師改了九篇。
+    只留路徑，換圖（檔名不同）還是抓得到，換 token 不會誤判。
+    """
+    p = urllib.parse.urlsplit(url or "")
+    return f"{p.scheme}://{p.netloc}{p.path}" if p.netloc else (url or "")
+
+
 def digest(item):
-    return hashlib.sha256((item["title"] + "\n" + item["text"] + "\n" + item["image"]).encode()).hexdigest()
+    return hashlib.sha256(
+        (item["title"] + "\n" + item["text"] + "\n" + stable_image(item["image"])
+         ).encode()).hexdigest()
 
 
 DATE_RE = re.compile(r"(?<!\d)(\d{1,2})\s*(?:[/／.\-]|月)\s*(\d{1,2})(?!\d)")
@@ -204,6 +220,12 @@ def main():
     # 這一輪只重建索引，不然會把整本聯絡簿當成新貼文發一遍。
     # 跟 first_run 分開記：first_run 是「連 state 檔都沒有」，那種情況
     # read_feed 不能寫檔（會寫出殘缺狀態），這裡已經有檔了，可以寫。
+    # 只有雜湊算法改版：貼文 id 沒變，認得出來的就默默換成新雜湊，
+    # 不發「更新」；真正沒看過的 id 照常通知。比整輪 rebaseline 溫和。
+    redigest = bool(state) and state.get("source") == SOURCE \
+        and state.get("digest") != DIGEST_VERSION
+    if redigest:
+        print(f"雜湊算法改版（→ v{DIGEST_VERSION}），已知貼文只換雜湊、不發通知")
     rebaseline = bool(state) and state.get("source") != SOURCE
     if rebaseline:
         print(f"資料來源換成 {SOURCE}，這一輪只重建索引、不發通知")
@@ -253,11 +275,13 @@ def main():
 
         if fresh or posts.get(key) == h or not has_content:
             continue  # 沒變動，或是老師先建的空白卡片
+        if redigest and key in posts:
+            continue  # 改版那一輪：認得的貼文只換雜湊
         label = "更新" if key in posts else "新貼文"
         send(item, label)
         print("已通知：", label, item["title"])
 
-    new_state = {"posts": new_posts, "source": SOURCE}
+    new_state = {"posts": new_posts, "source": SOURCE, "digest": DIGEST_VERSION}
     if today_sent:
         new_state["done"] = today.isoformat()
     elif state.get("done"):
