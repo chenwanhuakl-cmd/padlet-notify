@@ -705,6 +705,16 @@ def drop_vocab(state, text):
     send("\n".join(bits))
 
 
+def vocab_done(bank):
+    """哪些生字已經被寫成新題目了。直接看題庫的 from_vocab，不另外記在 state——
+    state 由 bot 寫、題庫由 Claude 寫，分兩邊記一定會不同步。"""
+    out = collections.defaultdict(list)
+    for q in bank.values():
+        for w in q.get("from_vocab", []):
+            out[w].append(q["id"])
+    return out
+
+
 def vocab_text(state, bank, glossary):
     """打「單字」時回的生字本。"""
     vocab = state.get("vocab", {})
@@ -712,14 +722,15 @@ def vocab_text(state, bank, glossary):
         return ("📒 生字本是空的。\n\n看到不認得的字，<b>左滑回覆那則題目、"
                 "把字打上去</b>就會記起來（一次可以打好幾個，用空格隔開）。")
     # 標過很多次的、還沒出過題的排前面
+    done = vocab_done(bank)
     items = sorted(vocab.items(),
-                   key=lambda kv: (len(kv[1].get("done", [])), -kv[1].get("count", 1), kv[0]))
-    waiting = [w for w, v in items if not v.get("done")]
+                   key=lambda kv: (len(done.get(kv[0], [])), -kv[1].get("count", 1), kv[0]))
+    waiting = [w for w, _ in items if not done.get(w)]
     lines = [f"📒 <b>生字本</b>　共 {len(vocab)} 個",
              f"已經出過題的 {len(vocab) - len(waiting)} 個、等著出題的 {len(waiting)} 個"]
     for w, v in items:
-        done = v.get("done", [])
-        mark = f"　<i>已出過 {len(done)} 題</i>" if done else ""
+        mine = done.get(w, [])
+        mark = f"　<i>已出過 {len(mine)} 題</i>" if mine else ""
         star = "⭐" if v.get("count", 1) > 1 else "・"
         lines.append(f"\n{star} " + (gloss_line(w, glossary) or f"<b>{html.escape(w)}</b>"
                                       + "　<i>（說明待補）</i>") + mark)
@@ -987,7 +998,8 @@ def status_text(state, bank, today, cfg):
         lines.append("\n✅ 發出去的題目全部都作答過了。")
     vocab = state.get("vocab", {})
     if vocab:
-        waiting = sum(1 for v in vocab.values() if not v.get("done"))
+        marked = vocab_done(bank)
+        waiting = sum(1 for w in vocab if not marked.get(w))
         lines.append(f"\n📒 生字本 {len(vocab)} 個字（{waiting} 個還沒出過題）　→ 打「單字」看")
     nxt = state.get("last_sent_date")
     if nxt:
@@ -1132,7 +1144,8 @@ def send_round(state, bank, passages, today, cfg):
     send_questions(state, new, passages, today)
     send_questions(state, review, passages, today, review=True)
 
-    waiting = [w for w, v in state.get("vocab", {}).items() if not v.get("done")]
+    marked = vocab_done(bank)
+    waiting = [w for w in state.get("vocab", {}) if not marked.get(w)]
     if len(waiting) >= 5:
         send(f"📒 生字本累積了 {len(waiting)} 個還沒出過題的字"
              f"（{'、'.join(html.escape(w) for w in waiting[:6])}"
