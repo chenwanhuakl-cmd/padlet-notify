@@ -682,6 +682,56 @@ def pick_extras(lesson, lessons, state, bank):
     return pool[:n]
 
 
+# ----------------------------------------------------------------------
+# 電腦上看課文用的 markdown
+# ----------------------------------------------------------------------
+DIGEST = []
+
+
+def md_text(s):
+    """Telegram 的 HTML 轉回純文字。markdown 不吃 <b>／<i>／<tg-spoiler>。"""
+    s = re.sub(r"<br\s*/?>", "\n", s or "")
+    return html.unescape(re.sub(r"<[^>]+>", "", s))
+
+
+def digest_lesson(lesson, no, total):
+    DIGEST.append(f"## 第 {no}/{total} 課　{lesson['title']}\n\n"
+                  f"📖 {lesson.get('ref', '')}\n\n{md_text(lesson['body'])}")
+
+
+def digest_question(q, no):
+    """一題的 markdown。答案包在 <details> 裡，GitHub 會摺疊起來，
+    不會一眼看到正解；要對答案時點一下才展開。"""
+    opts = "\n".join(f"- ({k}) {v}" for k, v in q["options"].items())
+    back = [f"**正解 {q['answer']}**"]
+    if q.get("explain"):
+        back.append(f"💡 {md_text(q['explain'])}")
+    DIGEST.append(f"### 第 {no} 題｜{source_label(q)}\n\n{md_text(q['stem'])}\n\n{opts}\n\n"
+                  "<details><summary>看答案與解析</summary>\n\n"
+                  + "\n\n".join(back) + "\n\n</details>")
+
+
+def write_digest(today):
+    """把今天的課文和題目另外寫一份 markdown 進 repo。
+
+    公司網路擋 Telegram 但 GitHub 通：在電腦上用瀏覽器看課文（字大、
+    長篇不用在手機上捲），作答還是回手機按。today.md 永遠是最新一天，
+    daily/ 留著以前的。
+    """
+    if not DIGEST or DRY:
+        return
+    body = (f"# iPAS 中級每日一課　{today:%Y-%m-%d}\n\n"
+            "> 在電腦上看課文，用手機作答。\n"
+            "> 手機上一則訊息打「1A 2C 3B」就能一次回完整批。\n\n"
+            + "\n\n".join(DIGEST) + "\n")
+    os.makedirs(os.path.join(HERE, "daily"), exist_ok=True)
+    for path in (os.path.join(HERE, "today.md"),
+                 os.path.join(HERE, "daily", f"{today:%Y-%m-%d}.md")):
+        with open(path, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(body)
+    print(f"已寫出 today.md（{len(DIGEST)} 段）")
+
+
 def send_questions(state, qs, today, review=False, lesson=None, tag=None, count_try=True):
     """發一批題目。複習題用 r: 按鈕（每則訊息各自計分），第一輪用 a:（每題只算一次）。"""
     tag = tag or ("🔁 複習" if review else "📝 練習")
@@ -701,6 +751,7 @@ def send_questions(state, qs, today, review=False, lesson=None, tag=None, count_
         mid = send(text, keyboard)
         remember_msg(state, mid, q["id"])
         keep_num(state, no, q["id"], mid, review)
+        digest_question(q, no)
         if review:
             state.setdefault("reviewed", {})[q["id"]] = today.isoformat()
             if count_try:  # 排程發出去的才計次，補答是他自己要的不算
@@ -908,6 +959,7 @@ def send_lesson(state, lessons, bank, today):
     if ready < LOW_STOCK and unwritten:
         footer.append(f"⚠️ 寫好的課程只剩 {ready} 課，記得請 Claude 補下一批")
     send("\n".join(head) + "\n\n" + lesson["body"] + "\n".join(footer))
+    digest_lesson(lesson, no, len(lessons))
 
     send_questions(state, qs, today, lesson=no)
     send_questions(state, review, today, review=True)
@@ -976,6 +1028,7 @@ def main():
             send(bulk_hint(state))
     finally:
         save_state(state)
+        write_digest(today)
 
 
 if __name__ == "__main__":

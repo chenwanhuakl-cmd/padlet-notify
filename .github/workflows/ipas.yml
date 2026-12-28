@@ -77,6 +77,8 @@ jobs:
             # --mixed 把索引對齊 origin/main、工作目錄不動，再只 add 自己這一份。
             git reset -q --mixed origin/main
             git add ipas/state.json
+            # 這一輪沒發題就不會有 today.md，git add 不存在的路徑會整步失敗
+            git add ipas/today.md ipas/daily 2>/dev/null || true
             if git diff --cached --quiet; then exit 0; fi
             git commit -q -m "update ipas state"
             if git push -q origin HEAD:main; then exit 0; fi

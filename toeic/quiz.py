@@ -305,6 +305,59 @@ def unsent_count(state, bank):
 # ----------------------------------------------------------------------
 # 題目與結果的文字
 # ----------------------------------------------------------------------
+# ----------------------------------------------------------------------
+# 電腦上看題目用的 markdown
+# ----------------------------------------------------------------------
+DIGEST = []
+
+
+def md_text(s):
+    """Telegram 的 HTML 轉回純文字。markdown 不吃 <b>／<i>／<tg-spoiler>。"""
+    s = re.sub(r"<br\s*/?>", "\n", s or "")
+    return html.unescape(re.sub(r"<[^>]+>", "", s))
+
+
+def digest_passage(p):
+    DIGEST.append(f"## 📄 Part {p['part']}　{p.get('title', '')}\n\n"
+                  f"```\n{p['text']}\n```")
+
+
+def digest_question(q, no):
+    """一題的 markdown。答案包在 <details> 裡，GitHub 會摺疊起來，
+    不會一眼看到正解；要對答案時點一下才展開。"""
+    opts = "\n".join(f"- ({k}) {v}" for k, v in q["options"].items())
+    back = [f"**正解 {q['answer']}**"]
+    if q.get("explain"):
+        t = f"【{q['tag']}】" if q.get("tag") else ""
+        back.append(f"💡 {t}{q['explain']}")
+    if q.get("zh"):
+        back.append(f"🔤 {q['zh']}")
+    DIGEST.append(f"### 第 {no} 題｜{source_label(q)}\n\n{md_text(q['stem'])}\n\n{opts}\n\n"
+                  "<details><summary>看答案與解析</summary>\n\n"
+                  + "\n\n".join(back) + "\n\n</details>")
+
+
+def write_digest(today):
+    """把這一輪的內容另外寫一份 markdown 進 repo。
+
+    公司網路擋 Telegram 但 GitHub 通：在電腦上用瀏覽器看題目（字大、
+    長文章不用在手機上捲），作答還是回手機按。today.md 永遠是最新一輪，
+    daily/ 留著以前的。
+    """
+    if not DIGEST or DRY:
+        return
+    body = (f"# 多益閱讀　{today:%Y-%m-%d}\n\n"
+            "> 在電腦上看題目，用手機作答。\n"
+            "> 手機上一則訊息打「1A 2C 3B」就能一次回完整批。\n\n"
+            + "\n\n".join(DIGEST) + "\n")
+    os.makedirs(os.path.join(HERE, "daily"), exist_ok=True)
+    for path in (os.path.join(HERE, "today.md"),
+                 os.path.join(HERE, "daily", f"{today:%Y-%m-%d}.md")):
+        with open(path, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(body)
+    print(f"已寫出 today.md（{len(DIGEST)} 段）")
+
+
 def passage_text(p):
     head = f"📄 <b>Part {p['part']}　{html.escape(p.get('title', ''))}</b>"
     return f"{head}\n\n<pre>{html.escape(p['text'])}</pre>"
@@ -887,6 +940,7 @@ def send_questions(state, qs, passages, today, review=False, tag=None, count_try
             shown.add(pid)
             if pid in passages:
                 remember_passage(state, send(passage_text(passages[pid])), pid)
+                digest_passage(passages[pid])
             else:
                 print(f"  ⚠️ {q['id']} 找不到文章 {pid}")
         keyboard = [[{"text": k, "callback_data": f"{'r' if review else 'a'}:{q['id']}:{k}"}
@@ -901,6 +955,7 @@ def send_questions(state, qs, passages, today, review=False, tag=None, count_try
         mid = send(text, keyboard)
         remember_msg(state, mid, q["id"])
         keep_num(state, no, q["id"], mid, review)
+        digest_question(q, no)
         if review:
             state.setdefault("reviewed", {})[q["id"]] = today.isoformat()
             if count_try:  # 排程發出去的才計次，補答是他自己要的不算
@@ -1224,6 +1279,7 @@ def main():
             send(bulk_hint(state))
     finally:
         save_state(state)
+        write_digest(today)
 
 
 if __name__ == "__main__":
