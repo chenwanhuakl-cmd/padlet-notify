@@ -29,12 +29,12 @@
   "60": "P5-0009",
   "62": "P6-0001-4"
  },
- "tg_offset": 987213376,
+ "tg_offset": 987213381,
  "last_collect": {
-  "at": "2026-12-27 14:51",
-  "pending": 0,
-  "got": 8,
-  "offset_in": 987213368
+  "at": "2026-12-30 17:55",
+  "pending": 5,
+  "got": 5,
+  "offset_in": 987213376
  },
  "round_no": 3,
  "sent": {
@@ -216,10 +216,50 @@
    "choice": "A",
    "ok": true,
    "at": "2026-12-27T14:51:34+08:00"
+  },
+  "P5-0010": {
+   "choice": "A",
+   "ok": false,
+   "at": "2026-12-30T17:54:50+08:00"
+  },
+  "P5-0011": {
+   "choice": "A",
+   "ok": true,
+   "at": "2026-12-30T17:54:51+08:00"
+  },
+  "P5-0012": {
+   "choice": "D",
+   "ok": true,
+   "at": "2026-12-30T17:54:51+08:00"
+  },
+  "P5-0013": {
+   "choice": "B",
+   "ok": true,
+   "at": "2026-12-30T17:54:52+08:00"
+  },
+  "P6-0002-1": {
+   "choice": "B",
+   "ok": true,
+   "at": "2026-12-30T17:54:52+08:00"
+  },
+  "P6-0002-2": {
+   "choice": "B",
+   "ok": false,
+   "at": "2026-12-30T17:54:53+08:00"
+  },
+  "P6-0002-3": {
+   "choice": "C",
+   "ok": false,
+   "at": "2026-12-30T17:54:54+08:00"
+  },
+  "P6-0002-4": {
+   "choice": "A",
+   "ok": true,
+   "at": "2026-12-30T17:54:58+08:00"
   }
  },
  "progress_note": {
-  "date": "2026-12-26",
+  "date": "2026-12-30",
   "done": 8
  },
  "pmsgs": {
@@ -253,6 +293,87 @@
     "P6-0001-4"
    ],
    "context": "We appreciate your ---(4)--- during the transition.",
+   "done": []
+  },
+  "distribution": {
+   "first": "2026-12-30",
+   "count": 1,
+   "from": [
+    "P5-0011"
+   ],
+   "context": "------- in 1998, Harrow Logistics now operates distribution centers in more than forty countries.",
+   "done": []
+  },
+  "maintenance": {
+   "first": "2026-12-30",
+   "count": 1,
+   "from": [
+    "P5-0012"
+   ],
+   "context": "The maintenance technician repaired the conveyor belt ------- , allowing production to resume within the hour.",
+   "done": []
+  },
+  "conveyor": {
+   "first": "2026-12-30",
+   "count": 1,
+   "from": [
+    "P5-0012"
+   ],
+   "context": "The maintenance technician repaired the conveyor belt ------- , allowing production to resume within the hour.",
+   "done": []
+  },
+  "belt": {
+   "first": "2026-12-30",
+   "count": 1,
+   "from": [
+    "P5-0012"
+   ],
+   "context": "The maintenance technician repaired the conveyor belt ------- , allowing production to resume within the hour.",
+   "done": []
+  },
+  "resume": {
+   "first": "2026-12-30",
+   "count": 1,
+   "from": [
+    "P5-0012"
+   ],
+   "context": "The maintenance technician repaired the conveyor belt ------- , allowing production to resume within the hour.",
+   "done": []
+  },
+  "resurfacing": {
+   "first": "2026-12-30",
+   "count": 1,
+   "from": [
+    "P6-0002-1"
+   ],
+   "context": "The underground parking garage will undergo resurfacing work from Monday, 8 April through Friday, 12 April. Levels B2 and B3 will be ---(1)--- closed for the duration of the project.",
+   "done": []
+  },
+  "work": {
+   "first": "2026-12-30",
+   "count": 1,
+   "from": [
+    "P6-0002-1"
+   ],
+   "context": "The underground parking garage will undergo resurfacing work from Monday, 8 April through Friday, 12 April. Levels B2 and B3 will be ---(1)--- closed for the duration of the project.",
+   "done": []
+  },
+  "overflow": {
+   "first": "2026-12-30",
+   "count": 1,
+   "from": [
+    "P6-0002-2"
+   ],
+   "context": "Employees who normally park on those levels may use the overflow lot on Carver Street at no additional ---(2)---. A shuttle will run between the lot and the main entrance every fifteen minutes from 7:30 A.M.",
+   "done": []
+  },
+  "lot": {
+   "first": "2026-12-30",
+   "count": 1,
+   "from": [
+    "P6-0002-2"
+   ],
+   "context": "Employees who normally park on those levels may use the overflow lot on Carver Street at no additional ---(2)---. A shuttle will run between the lot and the main entrance every fifteen minutes from 7:30 A.M.",
    "done": []
   }
  },
@@ -332,5 +453,45 @@
   "P5-0006": 1,
   "P5-0009": 1,
   "P6-0001-4": 1
+ },
+ "review_answers": {
+  "P5-0002@58": {
+   "choice": "D",
+   "ok": true,
+   "at": "2026-12-30T17:54:58+08:00"
+  },
+  "P5-0006@59": {
+   "choice": "D",
+   "ok": true,
+   "at": "2026-12-30T17:54:59+08:00"
+  },
+  "P5-0009@60": {
+   "choice": "D",
+   "ok": true,
+   "at": "2026-12-30T17:55:00+08:00"
+  },
+  "P6-0001-4@62": {
+   "choice": "C",
+   "ok": true,
+   "at": "2026-12-30T17:55:00+08:00"
+  }
+ },
+ "srs": {
+  "P5-0002": {
+   "box": 1,
+   "due": "2027-01-06"
+  },
+  "P5-0006": {
+   "box": 1,
+   "due": "2027-01-06"
+  },
+  "P5-0009": {
+   "box": 1,
+   "due": "2027-01-06"
+  },
+  "P6-0001-4": {
+   "box": 1,
+   "due": "2027-01-06"
+  }
  }
 }
