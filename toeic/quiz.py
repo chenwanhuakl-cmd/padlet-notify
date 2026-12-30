@@ -82,6 +82,9 @@ STOPWORDS = {
 }
 MIN_WORD = 2     # 幾個字母以上才算一個單字
 VOCAB_MAX = 12   # 一則訊息最多記幾個，貼到整段文章時擋一下
+PHRASE_MAX = 4   # 一個詞組最多幾個英文字，再多就當成整句話、退回逐字處理
+CJK_RE = re.compile(r"[\u3400-\u9fff\u3040-\u30ff]")  # 她自己寫的中文從哪裡開始
+SEP_RE = re.compile(r"[,，、;；\n]+")                     # 她自己分的條目
 MSGS_KEEP = 800  # 「訊息編號 → 題號」對照表留幾筆
 # 全形數字字母轉半形：中文輸入法很容易打出「１Ａ ２Ｃ」
 FULLWIDTH = str.maketrans({chr(0xFF10 + i): str(i) for i in range(10)}
@@ -635,14 +638,73 @@ def write_result(q, choice, chat_id, message_id, review):
         print("更新訊息失敗：", e)
 
 
+def split_gloss(item):
+    """一個條目拆成（英文的部分, 她自己寫的中文）。
+
+    中文要整串掛在頭或尾才算她寫的意思（resurfacing work 重鋪工程）。
+    夾在英文中間的是連接詞——「relocation 跟 transition」的「跟」不是解釋，
+    那是兩個字，後面 norm_term 會把它當成空白切開。
+    """
+    s = item.strip()
+    m = re.search(r"[A-Za-z](?![\s\S]*[A-Za-z])", s)  # 最後一個英文字母
+    if not m:
+        return "", s
+    head = re.match(r"^[^A-Za-z]*", s).group(0)       # 最前面那段非英文
+    tail = s[m.end():]
+    zh = " ".join(x.strip() for x in (head, tail) if CJK_RE.search(x))
+    return s[len(head):m.end()].strip(), zh.strip()
+
+
+def norm_term(s):
+    """英文部分正規化：只留字母、連字號、撇號，空白收成一個，轉小寫。"""
+    s = re.sub(r"[^A-Za-z'\- ]+", " ", s)
+    s = re.sub(r"(?<![A-Za-z])['\-]+|['\-]+(?![A-Za-z])", " ", s)
+    return re.sub(r"\s+", " ", s).strip().lower()
+
+
+def extract_terms(text):
+    """從一則訊息挑出她標的生字，回 [(字或詞組, 她自己寫的中文)]。
+
+    她實際會這樣打：
+        distribution
+        maintenance, conveyor belt, resume
+        resurfacing work 重鋪工程
+
+    規則：
+    - 有逗號／頓號／換行 → 那是她自己分的條目，一條就算一個詞，不可以再拆。
+      舊的寫法是「非字母就切」，conveyor belt 會變成 conveyor ＋ belt，
+      然後回「還沒寫說明的：belt」——她根本沒說 belt 不會。
+    - 沒有分隔符號但寫了中文 → 中文是她給的意思，前面那串英文整個算一個詞組。
+    - 沒有分隔符號也沒有中文、而且不只一個字 → 分不出是一個詞組還是好幾個字，
+      照舊逐字處理（她本來就可以用空格一次標好幾個）。
+    """
+    text = text or ""
+    delimited = bool(SEP_RE.search(text))
+    out, seen = [], set()
+    for item in SEP_RE.split(text):
+        eng, zh = split_gloss(item)
+        term = norm_term(eng)
+        if not term:
+            continue
+        words = term.split()
+        # 超過 PHRASE_MAX 個字多半是她打了一整句話，不要整句當成一個生字
+        whole = len(words) <= PHRASE_MAX and (len(words) == 1 or delimited or zh)
+        picks = [term] if whole else words
+        for w in picks:
+            if len(w) < MIN_WORD or w in seen:
+                continue
+            if " " not in w and w in STOPWORDS:
+                continue
+            seen.add(w)
+            out.append((w, zh if w == term else ""))
+            if len(out) >= VOCAB_MAX:
+                return out
+    return out
+
+
 def extract_words(text):
-    """從一段話裡挑出英文單字。連字號和所有格撇號留著（state-of-the-art、company's）。"""
-    out = []
-    for raw in re.findall(r"[A-Za-z][A-Za-z'\-]*", text or ""):
-        w = raw.strip("'-").lower()
-        if len(w) >= MIN_WORD and w not in STOPWORDS and w not in out:
-            out.append(w)
-    return out[:VOCAB_MAX]
+    """只要字、不要中文註解的場合（刪單字）。"""
+    return [w for w, _ in extract_terms(text)]
 
 
 def question_context(q, passages):
@@ -669,20 +731,21 @@ def passage_context(passage, word):
     return re.sub(r"\s+", " ", paras[0]).strip() if paras else ""
 
 
-def record_vocab(state, words, src, context_for):
-    """把生字記進生字本，回傳 [(單字, 是不是第一次標)]。
+def record_vocab(state, terms, src, context_for):
+    """把生字記進生字本，回傳 [(字, 是不是第一次標, 她自己寫的中文)]。
 
+    terms 是 extract_terms 的結果 [(字或詞組, 中文)]。
     src 是來源的 id（題號或文章編號），context_for(word) 給這個字的上下文句子。
     """
     vocab = state.setdefault("vocab", {})
     today = datetime.datetime.now(TW).date().isoformat()
     out = []
-    for w in words:
+    for w, zh in terms:
         v = vocab.get(w)
         if v is None:
-            vocab[w] = {"first": today, "count": 1, "from": [src],
-                        "context": context_for(w), "done": []}
-            out.append((w, True))
+            v = vocab[w] = {"first": today, "count": 1, "from": [src],
+                            "context": context_for(w), "done": []}
+            first = True
         else:
             v["count"] = v.get("count", 1) + 1
             v["last"] = today
@@ -690,7 +753,10 @@ def record_vocab(state, words, src, context_for):
                 v["from"].append(src)
             if not v.get("context"):
                 v["context"] = context_for(w)
-            out.append((w, False))
+            first = False
+        if zh and not v.get("mine"):
+            v["mine"] = zh  # 字庫還沒收這個詞的時候，先用她自己寫的意思
+        out.append((w, first, v.get("mine", "")))
     return out
 
 
@@ -726,10 +792,12 @@ def gloss_lookup(w, glossary):
     return None, None
 
 
-def gloss_line(w, glossary):
+def gloss_line(w, glossary, mine=""):
     base, g = gloss_lookup(w, glossary)
     if not g:
-        return None
+        # 字庫還沒收，但她自己寫了意思——那就用她的，不要回「還沒寫說明」
+        return (f"<b>{html.escape(w)}</b>　{html.escape(mine)}　<i>（你寫的）</i>"
+                if mine else None)
     shown = f"{w} → {base}" if base != w else w
     bits = [f"<b>{html.escape(shown)}</b>"]
     if g.get("pos"):
@@ -743,12 +811,12 @@ def gloss_line(w, glossary):
 
 def vocab_reply(recorded, glossary):
     """標完生字當下回的訊息。查得到的直接給意思，查不到的老實說。"""
-    known = [w for w, _ in recorded if gloss_lookup(w, glossary)[1]]
-    unknown = [w for w, _ in recorded if not gloss_lookup(w, glossary)[1]]
-    again = [w for w, first in recorded if not first]
     lines = [f"📒 記下 {len(recorded)} 個生字。"]
-    for w in known:
-        lines.append("\n" + gloss_line(w, glossary))
+    unknown = []
+    for w, _, mine in recorded:
+        line = gloss_line(w, glossary, mine)
+        lines.append("\n" + line) if line else unknown.append(w)
+    again = [w for w, first, _ in recorded if not first]
     if unknown:
         lines.append("\n還沒寫說明的：<b>" + "、".join(html.escape(w) for w in unknown) +
                      "</b>\n我下次補題時會一起處理。")
@@ -762,7 +830,9 @@ def vocab_reply(recorded, glossary):
 def drop_vocab(state, text):
     """「刪單字 patience cooperation」把記錯或已經會了的拿掉。"""
     vocab = state.get("vocab", {})
-    words = extract_words(text)
+    # 整串剛好就是生字本裡的一個詞組（conveyor belt）就刪那一條，不要拆成兩個字
+    whole = norm_term(text)
+    words = [whole] if whole in vocab else extract_words(text)
     if not words:
         send("要刪哪個字？例如打「刪單字 patience」。")
         return
@@ -791,7 +861,9 @@ def vocab_text(state, bank, glossary):
     vocab = state.get("vocab", {})
     if not vocab:
         return ("📒 生字本是空的。\n\n看到不認得的字，<b>左滑回覆那則題目、"
-                "把字打上去</b>就會記起來（一次可以打好幾個，用空格隔開）。")
+                "把字打上去</b>就會記起來。一次多個用逗號隔開；"
+                "詞組像 <code>conveyor belt</code> 也可以，"
+                "後面還能接你自己寫的中文。")
     # 標過很多次的、還沒出過題的排前面
     done = vocab_done(bank)
     items = sorted(vocab.items(),
@@ -803,7 +875,8 @@ def vocab_text(state, bank, glossary):
         mine = done.get(w, [])
         mark = f"　<i>已出過 {len(mine)} 題</i>" if mine else ""
         star = "⭐" if v.get("count", 1) > 1 else "・"
-        lines.append(f"\n{star} " + (gloss_line(w, glossary) or f"<b>{html.escape(w)}</b>"
+        lines.append(f"\n{star} " + (gloss_line(w, glossary, v.get("mine", ""))
+                                      or f"<b>{html.escape(w)}</b>"
                                       + "　<i>（說明待補）</i>") + mark)
         ctx = v.get("context", "")
         if ctx:
@@ -826,7 +899,7 @@ def answer_by_reply(state, bank, passages, glossary, msg):
     """
     target = str(msg["reply_to_message"]["message_id"])
     raw = (msg.get("text") or "").strip()
-    words = extract_words(raw)
+    terms = extract_terms(raw)
     qid = state.get("msgs", {}).get(target)
     pid = state.get("pmsgs", {}).get(target)
 
@@ -834,24 +907,25 @@ def answer_by_reply(state, bank, passages, glossary, msg):
     if qid is None and pid is not None:
         if pid not in passages:
             return False
-        if not words:
+        if not terms:
             send("這是文章那一則，沒有選項可以選。\n"
-                 "要標生字就把英文字打上來（可以一次多個，用空格或逗號隔開）；"
+                 "要標生字就把英文字打上來（一次多個用逗號隔開；"
+                 "詞組像 conveyor belt 也可以，後面還能接你自己寫的中文）；"
                  "要作答請回覆下面的題目。")
             return True
-        recorded = record_vocab(state, words, pid,
+        recorded = record_vocab(state, terms, pid,
                                 lambda w: passage_context(passages[pid], w))
-        print(f"  {pid} 文章標生字 {[w for w, _ in recorded]}")
+        print(f"  {pid} 文章標生字 {[t[0] for t in recorded]}")
         send(vocab_reply(recorded, glossary))
         return True
 
     if not qid or qid not in bank:
         return False
     q = bank[qid]
-    if words:
+    if terms:
         ctx = question_context(q, passages)
-        recorded = record_vocab(state, words, qid, lambda w: ctx)
-        print(f"  {qid} 標生字 {[w for w, _ in recorded]}")
+        recorded = record_vocab(state, terms, qid, lambda w: ctx)
+        print(f"  {qid} 標生字 {[t[0] for t in recorded]}")
         send(vocab_reply(recorded, glossary))
         return True
     choice = re.sub(r"[^A-Za-z]", "", raw).upper()

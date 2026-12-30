@@ -43,6 +43,11 @@ jobs:
       - name: Check question bank
         run: python toeic/tools/check_bank.py
 
+      # 「左滑標生字」的解析壞掉不會報錯，只會默默把詞組拆成單字，
+      # 所以也在發題前先跑一次。
+      - name: Check vocab parsing
+        run: python toeic/tools/check_parse.py
+
       - name: Run TOEIC bot
         env:
           TOEIC_BOT_TOKEN: ${{ secrets.TOEIC_BOT_TOKEN }}

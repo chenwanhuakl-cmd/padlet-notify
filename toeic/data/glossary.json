@@ -417,6 +417,11 @@
   "pos": "n.",
   "zh": "輸送裝置"
  },
+ "conveyor belt": {
+  "pos": "n.",
+  "zh": "輸送帶",
+  "note": "工廠／機場行李的輸送帶；conveyor 單獨用是輸送裝置"
+ },
  "cooperate": {
   "pos": "v.",
   "zh": "合作、配合"
@@ -1119,6 +1124,11 @@
   "pos": "n./adj.",
   "zh": "溢出；備用的"
  },
+ "overflow lot": {
+  "pos": "n.",
+  "zh": "備用／臨時停車場",
+  "note": "主停車場滿了才開放的那一塊；overflow 本義是溢出"
+ },
  "overtime": {
   "note": "overtime hours 加班時數",
   "pos": "n.",
@@ -1579,6 +1589,11 @@
  "resurfacing": {
   "pos": "n.",
   "zh": "（路面）重鋪"
+ },
+ "resurfacing work": {
+  "pos": "n.",
+  "zh": "（路面）重鋪工程",
+  "note": "resurface v. 重鋪路面；公告常見 road resurfacing work"
  },
  "retail": {
   "note": "retail accounts 零售客戶",
