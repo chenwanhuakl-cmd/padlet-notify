@@ -53,6 +53,9 @@ CONFIG_FILE = os.path.join(HERE, "data", "config.json")
 
 TOKEN_ENV, CHAT_ENV = "TOEIC_BOT_TOKEN", "TG_CHAT_ID"
 SEND_FROM_HOUR, SEND_TO_HOUR = 19, 24  # 晚上才發，不要跟早上的 iPAS 每日一課撞在一起
+# 逾期時放寬到這個鐘點。GitHub 免費排程不可靠（實測一天只跑到約兩次、時間隨機），
+# 只守 19:00～24:00 這 5 小時的話，一輪可能遲好幾天都發不出去。
+LATE_FROM_HOUR = 12
 SRS_WRONG_DAYS, SRS_RIGHT_DAYS = 3, [7, 16]  # 答錯 3 天後再出；答對依序 7、16 天後確認，之後畢業
 REVIEW_BACKOFF_MAX = 21  # 複習題連續發出去沒人按，間隔逐次加倍，最多拉到幾天
 COLLECT_ROUNDS = 10  # 一次執行最多向 Telegram 撈幾批更新（一批最多 100 筆）
@@ -207,6 +210,21 @@ def due_today(state, cfg, today):
     if not last:
         return True
     return (today - datetime.date.fromisoformat(last)).days >= round_days(cfg, today)
+
+
+def send_floor_hour(state, cfg, today):
+    """幾點以後可以發。平常守晚上 19:00，但已經逾期就放寬到 12:00。
+
+    這一輪本來該在 last_sent_date + round_days 那天發。GitHub 的免費排程會大量
+    丟棄執行（實測一天只真的跑到約兩次、鐘點隨機），每次落在 19～24 點的機率
+    只有兩成左右，所以守死晚上時段會讓整輪遲好幾天。逾期就讓它白天也能補發。
+    真正的解法是外部排程（cron-job.org）打 repository_dispatch，像 iPAS 那樣。
+    """
+    last = state.get("last_sent_date")
+    if not last:
+        return SEND_FROM_HOUR
+    late = (today - datetime.date.fromisoformat(last)).days - round_days(cfg, today)
+    return LATE_FROM_HOUR if late >= 1 else SEND_FROM_HOUR
 
 
 def days_left(cfg, today):
@@ -1271,8 +1289,9 @@ def main():
                     datetime.timedelta(days=round_days(cfg, today))
                 print(f"還沒到下一輪（{nxt}），今天不發")
                 return
-            if not (SEND_FROM_HOUR <= now.hour < SEND_TO_HOUR):
-                print(f"現在 {now:%H:%M}，還沒到發題時段（{SEND_FROM_HOUR}:00 以後）")
+            floor = send_floor_hour(state, cfg, today)
+            if not (floor <= now.hour < SEND_TO_HOUR):
+                print(f"現在 {now:%H:%M}，還沒到發題時段（{floor}:00 以後）")
                 return
         start_numbering(state)
         if send_round(state, bank, passages, today, cfg) and num_map(state):
