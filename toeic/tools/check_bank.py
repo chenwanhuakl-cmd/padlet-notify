@@ -24,8 +24,21 @@ LETTERS = "ABCD"
 
 
 def load(name):
-    with open(os.path.join(HERE, "data", name), encoding="utf-8") as f:
-        return json.load(f)
+    """公開題庫 ＋ 私有題庫（書上的原題，workflow 抓到 toeic/private/）。
+
+    quiz.py 發題時用的是兩份合起來的，所以這裡也要合起來驗——
+    只驗公開那份的話，書的題做壞了會一路發到她手機上。
+    """
+    out = []
+    for base, origin in ((os.path.join(HERE, "data"), "public"),
+                         (os.path.join(HERE, "private", "data"), "book")):
+        f = os.path.join(base, name)
+        if os.path.exists(f):
+            with open(f, encoding="utf-8") as fh:
+                for x in json.load(fh):
+                    x["_origin"] = origin
+                    out.append(x)
+    return out
 
 
 def main():
@@ -33,6 +46,14 @@ def main():
     qs = load("questions.json")
     passages = {p["id"]: p for p in load("passages.json")}
     bad, warn = [], []
+
+    # seq 號段：1-999 給書上的題（排前面），1000 以上是自己寫的。
+    # 排錯邊的話書的題會沉到後面，要等一百多題才輪到，等於白掃。
+    for q in qs:
+        n, want = q["seq"], ("< 1000" if q["_origin"] == "book" else ">= 1000")
+        if (q["_origin"] == "book") != (n < 1000):
+            bad.append(f"{q['id']} 是{'書上的' if q['_origin'] == 'book' else '自己寫的'}題，"
+                       f"seq 應該 {want}，實際 {n}")
 
     for key in ("id", "seq"):
         for v, n in collections.Counter(q[key] for q in qs).items():
