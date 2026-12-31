@@ -50,3 +50,6 @@ ipas/source/
 
 # 先生的消防講義（有版權，另放在 private repo fireexam-bot，這裡不要推）
 fireexam/
+
+# 私有題庫是另一個 repo（toeic-bank），workflow 抓到這裡，不要推進公開 repo
+toeic/private/

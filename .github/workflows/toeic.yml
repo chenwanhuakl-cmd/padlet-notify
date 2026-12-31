@@ -33,6 +33,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # 書上的原題在私有 repo（有版權，不能放進這個公開 repo）。
+      # 用唯讀部署金鑰抓下來；抓不到不要讓整個 job 失敗——程式會退回只用
+      # 公開那份題庫，並發一則 Telegram 說明，題照發。
+      - name: Fetch private question bank
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          repository: chenwanhuakl-cmd/toeic-bank
+          ssh-key: ${{ secrets.BANK_SSH_KEY }}
+          path: toeic/private
+
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
@@ -52,6 +63,8 @@ jobs:
         env:
           TOEIC_BOT_TOKEN: ${{ secrets.TOEIC_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          # 跑在 CI 時書的題庫一定要在，沒抓到就通報
+          TOEIC_BANK_REQUIRED: "1"
           # 經環境變數帶進去，不要讓使用者輸入的字串直接拼進 shell 指令
           TOEIC_DATE: ${{ inputs.date }}
         run: >-

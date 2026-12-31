@@ -50,6 +50,11 @@ QUESTIONS_FILE = os.path.join(HERE, "data", "questions.json")
 PASSAGES_FILE = os.path.join(HERE, "data", "passages.json")
 GLOSSARY_FILE = os.path.join(HERE, "data", "glossary.json")
 CONFIG_FILE = os.path.join(HERE, "data", "config.json")
+# 書上的原題放在私有 repo（chenwanhuakl-cmd/toeic-bank），發題前由 workflow 用
+# 唯讀部署金鑰抓到這裡。市售書有版權，不能進公開的 padlet-notify。
+PRIVATE_DIR = os.path.join(HERE, "private", "data")
+PRIVATE_QUESTIONS = os.path.join(PRIVATE_DIR, "questions.json")
+PRIVATE_PASSAGES = os.path.join(PRIVATE_DIR, "passages.json")
 
 TOKEN_ENV, CHAT_ENV = "TOEIC_BOT_TOKEN", "TG_CHAT_ID"
 SEND_FROM_HOUR, SEND_TO_HOUR = 19, 24  # 晚上才發，不要跟早上的 iPAS 每日一課撞在一起
@@ -198,6 +203,33 @@ def source_label(q):
 def exam_date(cfg):
     d = cfg.get("exam_date")
     return datetime.date.fromisoformat(d) if d else None
+
+
+def load_bank(state, today):
+    """題庫＝公開那份（自己寫的）＋私有那份（書上的原題）。
+
+    私有那份由 workflow 抓到 toeic/private/。抓不到就只用公開的，不要整個停掉——
+    題照發總比一題都沒有好。但要講出來，不然會默默發錯一批。
+    """
+    bank = {q["id"]: q for q in load_json(QUESTIONS_FILE, [])}
+    passages = {p["id"]: p for p in load_json(PASSAGES_FILE, [])}
+    book_q = load_json(PRIVATE_QUESTIONS, [])
+    bank.update({q["id"]: q for q in book_q})
+    passages.update({p["id"]: p for p in load_json(PRIVATE_PASSAGES, [])})
+    print(f"題庫：公開 {len(bank) - len(book_q)} 題＋書上 {len(book_q)} 題")
+    if os.environ.get("TOEIC_BANK_REQUIRED") == "1" and not book_q:
+        warn_no_bank(state, today)
+    return bank, passages
+
+
+def warn_no_bank(state, today):
+    """私有題庫該在卻沒抓到。一天只講一次，不要每小時吵一次。"""
+    print("⚠️ 抓不到私有題庫（toeic-bank），這一輪只會用公開那份")
+    if state.get("bank_note") == today.isoformat():
+        return
+    state["bank_note"] = today.isoformat()
+    send("⚠️ 書上那份題庫這次沒抓到，今天發的會是我自己寫的那批。"
+         "<b>題照練就好</b>，我會去看是不是部署金鑰出問題。")
 
 
 def round_days(cfg, today):
@@ -1320,8 +1352,7 @@ def main():
     today = now.date()
     state = load_json(STATE_FILE, {})
     cfg = load_json(CONFIG_FILE, {})
-    bank = {q["id"]: q for q in load_json(QUESTIONS_FILE, [])}
-    passages = {p["id"]: p for p in load_json(PASSAGES_FILE, [])}
+    bank, passages = load_bank(state, today)
     glossary = load_json(GLOSSARY_FILE, {})
 
     try:
