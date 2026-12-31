@@ -55,6 +55,17 @@ def main():
             bad.append(f"{q['id']} 是{'書上的' if q['_origin'] == 'book' else '自己寫的'}題，"
                        f"seq 應該 {want}，實際 {n}")
 
+    # 題幹重複：書本身就會把同一題放在自我診斷和章節裡各一次（第1章就有），
+    # 之後掃到別章一定還會遇到。重複的話她會在兩週內答到同一句話，SRS 也亂掉。
+    norm = collections.defaultdict(list)
+    for q in qs:
+        k = re.sub(r"[^a-z]", "", q["stem"].lower())
+        if q["part"] == 5 and k:
+            norm[k].append(q["id"])
+    for k, ids in norm.items():
+        if len(ids) > 1:
+            bad.append(f"題幹一字不差地重複：{'、'.join(ids)}")
+
     for key in ("id", "seq"):
         for v, n in collections.Counter(q[key] for q in qs).items():
             if n > 1:
